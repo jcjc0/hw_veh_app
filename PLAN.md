@@ -21,7 +21,7 @@ A personal web app for tracking what a car costs to run in **Singapore**: fuel f
 
 ## Data model
 
-Everything is stored as one JSON object under the localStorage key `vlog-data`:
+Everything is stored as one JSON object under the localStorage key `vlog-data`. Two other keys: `vlog-theme` (`light` / `dark`, absent = follow the system) and `vlog-data-unreadable` (a copy of saved data that could not be parsed, kept so the next save doesn't destroy it):
 
 ```
 {
@@ -66,7 +66,7 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
 **Fuel efficiency (full-tank method).** The amount of fuel used over a stretch is only known between two **full** fills:
 - For each full fill, the distance is its odometer minus the previous full fill's odometer, and the litres are everything bought after that previous full fill, up to and including this one (so partial top-ups in between are counted).
 - L/100 km = litres ÷ distance × 100, and km/L = distance ÷ litres.
-- If a fill is marked **missed previous** (you forgot to log one), the stretch ending there is skipped. Its distance and litres are unknown.
+- If a fill is marked **missed previous** (you forgot to log one), the stretch ending there is skipped. Its distance and litres are unknown. Ticked on a partial fill, it breaks the stretch that ends at the next full fill.
 - The first fill is the baseline and has no efficiency figure.
 - Odometer readings that go backwards, or are equal to the previous one, are rejected when you enter them.
 
@@ -78,10 +78,10 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
 
 **Service due:**
 - By km: `lastDoneKm + intervalKm`. By date: `lastDoneDate + intervalMonths`. Whichever comes first wins.
-- **Estimated date for km-based items:** the remaining km ÷ average km per day, taken from the last 90 days of fuel records. That way "due in 1,200 km" can also say "about 3 weeks".
+- **Estimated date for km-based items:** the remaining km ÷ average km per day, taken from the fuel and service odometer readings of the last 90 days (all readings when there are fewer than 3 in that window; no estimate with fewer than 2). That way "due in 1,200 km" can also say "about 3 weeks".
 - **Status:** **OK**, **Due soon** (within `warnDays`, default 30, or `warnKm`, default 1,000), or **Overdue**.
 
-**Yearly summary.** For each calendar year: totals for fuel, servicing (cost in `serviceLog`), insurance, road tax, COE (renewal payments) and other, plus the grand total, km driven, litres, average efficiency and running cost per km. Payments count in the year they were **paid**, which is simple and matches what you actually spent. Their `coversFrom` / `coversTo` are used for renewal reminders. **COE depreciation** (see Ownership) is shown as a separate line beside the total rather than added in, because no cash is spent.
+**Yearly summary.** For each calendar year: totals for fuel, servicing (cost in `serviceLog`), insurance, road tax, COE (renewal payments), inspection fees and other, plus the grand total, km driven, litres, average efficiency and running cost per km. Payments count in the year they were **paid**, which is simple and matches what you actually spent. Their `coversFrom` / `coversTo` are used for renewal reminders. **COE depreciation** (see Ownership) is shown as a separate line beside the total rather than added in, because no cash is spent.
 
 **Renewal reminders.** COE expiry, road tax expiry, insurance expiry and the LTA inspection due date all appear next to the service warnings. Each one's lead time is set in the Ownership section.
 
@@ -92,13 +92,13 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
 3. **Fuel trends.** An SVG line chart of efficiency over time with the rolling average, plus a second chart of price per litre. Range buttons: 6 months, 1 year (default), all. The rolling average is worked out over the whole history and then cut to the range. Needs at least two full fills; until then it shows an empty state. Hovering or focusing a point shows its date and value.
 4. **Service schedule and log.**
    - The schedule is a list of items, each with an interval in km and/or months, its last-done date and km, and its next-due status chip. A new vehicle starts with the **default maintenance schedule** (see that section). Each item shows a small source tag: "Default" for the general guideline or "Manual" once you have entered your owner's manual figure. You can switch items off and add your own.
-   - "Log service" records the date, odometer, cost, garage and which schedule items were done, all in one visit, and moves those items forward.
+   - "Log service" records the date, odometer, cost, garage and which schedule items were done, all in one visit, and moves those items forward. A visit needs at least one ticked item or a cost (a repair off the schedule).
    - The service history lists every logged service, newest first, with edit and delete (both undoable; see the data model for how items are moved back).
    - The schedule is sorted by urgency (overdue, due soon, OK, then by due date). Each row shows the interval in use (and whether it is the normal or severe guideline, your manual figure or your own item), last done, next due by km and date, an estimated date for km-based items, the "not logged yet, confirm" prompt and any expected-life hint. Switched-off items sit in a collapsed "Switched off" group. Defaults can't be deleted, only switched off; custom items can. Editing a manual item offers "go back to the general guideline". "Log done" on a row opens the log form with that item ticked.
    - A "Next garage visit" box shows the first two grouped visits (`groupVisits`); everything already past due is merged into one "as soon as you can" visit.
    - An odometer reading for a visit must fit between the readings before and after it, and not be below the logbook's starting reading.
 5. **Ownership (car info, COE, road tax, insurance, other costs).** See "Ownership: COE, road tax, insurance and car info" below. It has a car-info card, a COE panel, a road tax panel, an insurance panel, and a list of other costs (parking season, ERP top-ups, car wash, accessories) entered with type, date and amount.
-6. **Yearly summary.** A year picker (this year plus every year with records, defaulting to this year). A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km (without COE renewals, and with them). Shows the change against the previous year where there is one, in the total and per category. COE depreciation is a separate non-cash note under the table. A year with no records shows an empty state.
+6. **Yearly summary.** A year picker (this year plus every year with records, defaulting to this year). A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE, inspection and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km (without COE renewals, and with them). Shows the change against the previous year where there is one: the total's change as a percentage, but as an amount ("+S$3,293 on 2025") when the previous year is the part year the logbook started in (its first spending is after January) or the change is beyond ±200%, so a tiny first year doesn't give "+47,780%"; per category, the previous year's amount in its own column. COE depreciation is a separate non-cash note under the table. A year with no records shows an empty state.
 7. **Vehicles and settings.** Add, edit or remove a vehicle (removing asks first, takes its records with it, and can be undone). Editing the engine or timing drive adds default schedule items that now apply and drops untouched defaults that no longer do; changing "short trips / heavy traffic" switches default items between the normal and severe intervals (manual and custom items are kept); changing the start odometer or purchase date moves items not yet logged with it. Choose the currency symbol, efficiency unit and warning thresholds. **Backup:** export downloads `vehicle-logbook-YYYY-MM-DD.json`. Import checks the file, asks before replacing your data, and can be undone. A CSV export of the fuel log (active vehicle, with both L/100 km and km/L per stretch) is on the Fuel tab and in the Garage.
 8. **Two-tab sync.** The `storage` event reloads the data and redraws, so two open tabs don't overwrite each other.
 9. **Input checks.** Numbers must be positive. An odometer reading has to fit between the readings before and after it in date order. Fill-up and purchase dates can't be in the future, and a vehicle's starting odometer can't be above its lowest logged reading. Clear inline messages explain what is wrong, and nothing is saved until the form is valid.
@@ -138,7 +138,7 @@ These are the general guidelines that service predictions start from. They come 
 **Predicting the due date ("predictive maintenance"):**
 - For each item, the due km is `lastDoneKm + intervalKm`, and the due date is `lastDoneDate + intervalMonths`. Whichever comes first wins, as in Calculations.
 - **Km-based due dates are estimated** from your driving rate: the average km per day over the last 90 days of fuel and service records, falling back to all records when there are fewer than 3. With fewer than 2 records, no estimate is shown.
-- The Overview "Coming up" panel lists the next items in due order, and **groups items due within 1,000 km or 30 days of each other** into one suggested garage visit ("Next visit around 14 Feb: oil and filter, cabin filter, tyre rotation"). This saves extra trips.
+- The Overview "Coming up" panel lists the next items in due order, and **groups items due within `warnKm` or `warnDays` of each other** (the warning settings, default 1,000 km / 30 days) into one suggested garage visit ("Next visit around 14 Feb: oil and filter, cabin filter, tyre rotation"). This saves extra trips. As on the Service tab, everything already past due is one "as soon as you can" visit.
 - **Expected-life hints** (pads, shocks, battery, tyres) appear as a soft "approaching typical life" note once 80% of that life is used. They never turn red, because the only real test is an inspection.
 
 **Sources** (checked December 2026):
@@ -176,7 +176,7 @@ Shown like a magazine "spec sheet" box:
   - **10-year renewal:** the full PQP.
   - **5-year renewal:** 50% of the PQP, rounded up to the nearest dollar.
   - **For categories A, B and D, a 5-year renewal can happen only once**, after which the car must be deregistered. The app shows this warning when `coeTermYears` is 5 and `coeRenewals ≥ 1`. Category C can keep renewing for 5 years at a time.
-  - **Early renewal:** the new period starts on the 1st of the month after renewing, and any unused part of the old COE is lost. The app shows how many months would be lost.
+  - **Early renewal:** the new period starts on the 1st of the month after renewing, and any unused part of the old COE is lost. The app shows how many months would be lost, once renewal is on the cards: within the 12-month reminder window, or after a PQP has been entered.
   - **Late renewal:** allowed within 1 month after expiry, with a late fee of S$50–250 by engine size. After that the car must be disposed of. The app shows that fee when the date has passed.
 - **Paper value ("if deregistered today"):**
   - **COE rebate** = QP (or PQP) paid × unused months ÷ COE term in months (120 for 10 years).
@@ -196,7 +196,7 @@ Shown like a magazine "spec sheet" box:
 - **Next expiry** = the latest `coversTo`. The first one can be typed in from OneMotoring's "Enquire road tax expiry date".
 - **Reminder** 30 days before expiry (`warnDays`). Shows the **readiness checklist** LTA requires, done at least 1 working day before renewing (always shown in the panel):
   - ☐ **Insurance** covers the whole new road tax period (checked for the next 12 months, and for 6 months if 12 fails). A gap in the *current* road tax period also shows as a warning in the road tax and insurance panels. The app checks this against the insurance records and warns: "Your policy ends 3 Mar, before the road tax period ends."
-  - ☐ **Inspection passed**, if one is due (see Inspection).
+  - ☐ **Inspection passed**, if one is due (see Inspection): due now, or falling due on or before the day the new road tax period starts (typical for cars over 10 years, whose inspection lines up with the road tax expiry).
   - ☐ No outstanding fines (a manual tick, kept only until the page is reloaded and never saved).
 - **Payment form:** from defaults to the day after the last expiry, to follows from + period until edited, and the late fee is pre-filled from the late-fee table when the payment date is after the last expiry.
 - **Expected amount:** the last 12-month amount paid, adjusted by the **age surcharge** for cars over 10 years (10% at more than 10 years, 20% at 11, 30% at 12, 40% at 13, 50% at 14 and over). For a 6-month period it's half. Shown as an estimate, e.g. "≈ S$1,068 (incl. 20% age surcharge)".
@@ -219,7 +219,7 @@ Shown like a magazine "spec sheet" box:
 
 - Type (parking season, ERP top-up, car wash, accessories, repairs, tyres, fines, other), date, amount and a description, listed by year with a yearly subtotal. Saved as `type: "other"`, `details: { category }`.
 - The tab ends with "Rules as of <date>, check OneMotoring" and links to the LTA pages in Sources (opening in a new tab).
-- Overview "Coming up" links for ownership items go to `#ownership/<kind>/<id>` (COE and inspection both carry the vehicle id); the panel, and the record's row where there is one, is highlighted and scrolled into view. Service links go to `#service/<serviceId>`.
+- Overview "Coming up" links for ownership items go to `#ownership/<kind>/<id>` (COE and inspection both carry the vehicle id); the panel, and the record's row where there is one, is highlighted and scrolled into view. Service links go to `#service/<serviceId>`. Keyboard focus moves to the highlighted entry (or to the tab's panel when a link switches tabs without one), so it never stays on a control in a hidden tab.
 
 **Sources (LTA OneMotoring, read Dec 2026):** [Inspection](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/inspection.html), [COE renewal](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/coe-renewal.html), [Road tax](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/road-tax.html), [PARF and COE rebates](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/rebates/parf-coe-rebate.html), [LTA: revised PARF schedule (Feb 2026)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/2/news-releases/revision-parf-rebate-schedule-cap.html).
 
@@ -236,24 +236,23 @@ Shown like a magazine "spec sheet" box:
 ## Architecture (inside `index.html`)
 
 ```
-<head>   theme script (applies saved theme before paint), <style> (tokens → layout → components)
-<body>   masthead · side tab rail · one <section> per tab · toast · dialogs
-<script>
-  1. Store      load() / save() / normalize() / migrate(), with one in-memory `state` object
-  2. Model      pure calculations: odometer, efficiencyStretches(), costPerKm(),
-                serviceStatus(), yearSummary(), renewals(),
-                carAge(), coeStatus(), coeRenewalCost(), paperValue(), roadTaxEstimate(),
-                inspectionDue(), insuranceGaps()   ← no DOM, easy to check in the console
-                constants: DEFAULT_SCHEDULE, SG_RULES (PARF tiers, surcharges, late fees, inspection ages)
-  3. Charts     lineChart(), stackedBars(), sparkline(): data in, SVG element out
-  4. Views      renderOverview(), renderFuel(), renderTrends(), renderService(),
-                renderOwnership(), renderYear(), renderGarage(), each rebuilding its own section
-  5. Router     tab ↔ URL hash (#fuel, #service …), so reload and the back button keep your place
-  6. Actions    add / edit / delete per record type → mutate state → save() → render(currentTab)
-  7. Shell      tabs, toast with Undo, confirm dialog, backup import/export, storage-event sync
+<head>   theme script (applies the saved theme before paint), <style> (tokens → layout → components → views)
+<body>   masthead · side tab rail · one <section role="tabpanel"> per tab · toast · dialogs
+<script id="model">  global `Model`: pure calculations, no DOM, no localStorage, "today" passed in as an argument.
+                     normalize(), efficiencyStretches(), fuelSummary(), kmPerDay(), serviceStatus(), groupVisits(),
+                     carAge(), coeStatus(), coeRenewalCost(), coeRenewalNotes(), coeRebate(), parfRebate(), paperValue(),
+                     roadTaxEstimate(), inspectionDue(), insuranceGaps(), renewals(), yearSummary() …
+                     constants: DEFAULT_SCHEDULE, SG_RULES (PARF tiers, surcharges, late fees, inspection ages).
+                     API reference in the comment at its top; tests.html runs this script on its own.
+<script id="app">    the shell, which knows nothing about the data format: h() and formatters, App (tabs, hash router,
+                     theme, toast with Undo, confirm and form dialogs), and Charts.line() / stackedBars() /
+                     sparkline() / progress() / toggleTable() (data in, SVG out, with a "show as table" toggle).
+<script id="views">  Store (load / save / update / replace, storage-event sync; API in the comment at its top) and
+                     one view per tab: Overview, Fuel, Trends, Service, Ownership, Year in Review, Garage, plus
+                     their forms and actions.
 ```
 
-- **One-way flow:** an action changes `state`, then `save()`, then the open tab redraws. The rendering code never changes data.
+- **One-way flow:** an action changes the data only through `Store.update(fn)` (or `Store.replace` for a backup import), which normalizes, saves and redraws the open tab. The rendering code never changes data.
 - Calculated figures are **never stored**. They are recomputed from the raw records on every render, so editing an old fill-up fixes every figure after it.
 - Only the visible tab is rendered. The others render when opened.
 
@@ -276,6 +275,7 @@ Shown like a magazine "spec sheet" box:
 - Ownership: work through one car by hand and compare with the app: COE rebate, PARF rebate in each `parfTier` (including the cap), and 5- and 10-year renewal costs. Road tax with the surcharge at 10, 11 and 14+ years. Inspection due for a 2-year-old, 5-year-old and 11-year-old car. Insurance ending before the road tax period shows the warning. A category A car on a 5-year COE that has already been renewed shows the "must deregister" note.
 - The yearly totals match the sum of the records. A year with no data shows an empty state.
 - Data survives a reload. A backup can be exported, imported and undone. Changes show up in a second tab.
+- **Model tests:** serve the folder (`python -m http.server 8770`) and open `http://localhost:8770/tests.html`. It reads the Model from `index.html` (so it can't run from `file://`; it says so) and must show 0 failed (page title `PASS`). Add a test there for every Model change.
 - Both themes look right, and so does a narrow window.
 
 ## Open questions

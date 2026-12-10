@@ -948,7 +948,7 @@ img, svg { max-width: 100%; }
 }
 
 /* ==========================================================================
-   VIEWS: Overview, Fuel, Trends, Garage
+   VIEWS: Overview, Fuel, Trends, Service, Ownership, Year in Review, Garage
    ========================================================================== */
 /* Contain visually-hidden (position:absolute) labels inside scrolling tables, so they can't widen the page. */
 .table-wrap { position: relative; }
@@ -1294,7 +1294,8 @@ img, svg { max-width: 100%; }
  *                                    lateRenewalUntil, lateFee|null, mustDispose} | null
  *   coeRenewalCost(pqp, termYears) -> number|null  (10 -> PQP, 5 -> ceil(PQP/2))
  *   coeRenewalNotes(info, today?) -> {mustDeregister, canRenew, canRenew5, newStartIfRenewedToday, monthsLost,
- *                                     notes:[{code, level:"info"|"warn", message}]}
+ *                                     notes:[{code, level:"info"|"warn", message}]}  ("early-renewal" note only within
+ *                                     the COE reminder window, or once a PQP is saved on the car info)
  *   coeRebate(info, date)        -> {amount, unusedMonths, termMonths, qp}
  *   parfRebate(info, date)       -> {amount, pct, cap, capped, eligible, tier, reason:""|"not-eligible"|"renewed"|"over-10-years"|"missing-data"}
  *   paperValue(info, date)       -> {coe, parf, total}
@@ -2089,7 +2090,8 @@ const Model = (() => {
       if (today <= exp) {
         newStartIfRenewedToday = addMonths(today.slice(0, 8) + '01', 1);
         monthsLost = Math.max(0, monthsBetween(newStartIfRenewedToday, addDays(exp, 1)));
-        if (monthsLost > 0) {
+        // Only worth saying once renewal is on the cards: inside the reminder window, or a PQP has been typed in.
+        if (monthsLost > 0 && (status.reminderStage || posNum(i.pqp) !== null)) {
           notes.push({ code: 'early-renewal', level: 'info', message: 'Renewing now starts the new COE on ' + formatDate(newStartIfRenewedToday) + ', so about ' + monthsLost + ' month' + (monthsLost === 1 ? '' : 's') + ' of the current COE would be lost.' });
         }
       } else if (status.lateRenewal) {
@@ -2660,6 +2662,14 @@ window.addEventListener('hashchange', () => {
   // Bring the section head into view if the reader had scrolled down.
   const panel = document.getElementById('tab-' + r.tab);
   if (changed && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+  // A link that switched or redrew the tab took the focused control with it: move focus to the
+  // highlighted entry (a deep link), else the panel, so keyboard users carry on from there.
+  const a = document.activeElement;
+  if (!a || a === document.body || a.closest('[role="tabpanel"][hidden]')) {
+    const target = panel.querySelector('.is-highlight');
+    if (target && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+    (target || panel).focus({ preventScroll: true });
+  }
 });
 
 /* --- Tab rail: click + roving tabindex with arrow / Home / End keys --- */
@@ -3508,7 +3518,7 @@ else startShell();
 <script id="views">
 'use strict';
 /*
- * THE LOGBOOK: Store + views (Overview, Fuel, Trends, Garage)
+ * THE LOGBOOK: Store + views (Overview, Fuel, Trends, Service, Ownership, Year in Review, Garage)
  * Built on the shell (<script id="app">) and the pure Model (<script id="model">).
  *
  * STORE API  (global `Store`, for every view)
@@ -4006,7 +4016,7 @@ App.registerView('overview', function renderOverview(body) {
   const due = Model.renewals(data, vid, today);
   const rate = Model.kmPerDay(data, vid, today);
   const statusItems = Model.servicesFor(data, vid).map(s => Model.serviceStatus(s, odo, rate, today, settings, v));
-  const visits = Model.groupVisits(statusItems, settings);
+  const visits = mergePastVisits(Model.groupVisits(statusItems, settings), today);
 
   // Standfirst
   body.append(h('p', { class: 'lede dropcap' }, fs.count
@@ -4503,7 +4513,8 @@ function openServiceLogForm(rec, preselect = []) {
       odometer: d.odometer != null && d.odometer < v.startOdometer
         ? `Below the logbook's starting reading of ${fmtNum(v.startOdometer)} km. Use "Edit" on a schedule item to record older work.`
         : serviceOdoError(v, d.date, d.odometer, rec && rec.id),
-      cost: d.cost != null && d.cost < 0 ? 'The cost can\'t be negative.' : '',
+      cost: d.cost != null && d.cost < 0 ? 'The cost can\'t be negative.'
+        : !d.cost && !list.some(i => d['svc-' + i.s.id]) ? 'Tick what was done, or enter the cost of the repair.' : '',
     }),
   }).then(res => {
     if (res.action !== 'submit') return;
@@ -4685,13 +4696,17 @@ function serviceItemEl({ s, st }, v, sub) {
           'aria-label': `Delete ${s.name}`, onClick: () => deleteServiceItem(s) }, 'Delete') : null)));
 }
 
-function nextVisitCard(groups, today) {
-  // Everything already past due is one "as soon as you can" visit.
+/** Everything already past due is one "as soon as you can" visit (used by the Service tab and the Overview). */
+function mergePastVisits(groups, today) {
   const past = groups.filter(g => g.date && g.date < today);
-  const visits = past.length > 1
+  return past.length > 1
     ? [{ date: past[0].date, km: past[0].km, status: past.some(g => g.status === 'overdue') ? 'overdue' : 'soon', items: past.flatMap(g => g.items) },
       ...groups.filter(g => !past.includes(g))]
     : groups;
+}
+
+function nextVisitCard(groups, today) {
+  const visits = mergePastVisits(groups, today);
   const cards = visits.slice(0, 2).map((g, k) => {
     const when = g.date
       ? (g.date < today ? 'as soon as you can' : `around ${fmtDate(g.date)} (${relDays(Model.daysBetween(today, g.date))})`)
@@ -5177,6 +5192,8 @@ function roadTaxPanel(v, data, today, hl) {
   if (!insp) inspItem = checkItem('na', 'Inspection', 'Add the original registration date in the car info to check this.');
   else if (insp.status !== 'ok') inspItem = checkItem('bad', `Pass the inspection due ${fmtDate(insp.dueDate)}`, 'Road tax can\'t be renewed until a due inspection is passed.');
   else if (insp.lastInspection && Model.daysBetween(insp.lastInspection, today) <= 92) inspItem = checkItem('ok', 'Inspection passed', `On ${fmtDate(insp.lastInspection)}.`);
+  else if (insp.dueDate <= nextFrom) inspItem = checkItem('bad', `Pass the inspection due ${fmtDate(insp.dueDate)}`,
+    `It falls due before the new road tax period starts. The window opens ${fmtDate(insp.windowOpens)}.`);
   else inspItem = checkItem('na', 'No inspection due before renewing', `Next one due ${fmtDate(insp.dueDate)}.`);
 
   const finesBox = h('input', { type: 'checkbox', id: 'own-fines', checked: finesTicked, dataset: { focusKey: 'own-fines' },
@@ -5464,12 +5481,18 @@ const CATEGORY_LABELS = { fuel: 'Fuel', service: 'Servicing', insurance: 'Insura
 let reviewYear = null;
 
 /** "+12% on 2025" style change, coloured: spending more is worse. */
-function changeEl(now, before, year) {
+/** Change on the previous year. A percentage only when it means something: the previous year was a full one
+ *  in the logbook (not the part year it started in) and the change is within ±200%; otherwise the amount. */
+function changeEl(now, before, year, partial) {
   if (before == null) return null;
   if (!before) return h('span', null, `Nothing recorded in ${year}`);
-  const pct = Math.round((now - before) / before * 100);
-  if (pct === 0) return h('span', null, `Same as ${year}`);
-  return h('span', null, h('em', { class: ['delta', pct > 0 ? 'worse' : 'better'] }, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`), ` on ${year} (${fmtMoney(before, 0)})`);
+  const diff = now - before;
+  if (Math.round(diff) === 0) return h('span', null, `Same as ${year}`);
+  const pct = Math.round(diff / before * 100);
+  const sign = diff > 0 ? '+' : '−';
+  const label = !partial && Math.abs(pct) <= 200 ? `${sign}${Math.abs(pct)}%` : `${sign}${fmtMoney(Math.abs(diff), 0)}`;
+  return h('span', null, h('em', { class: ['delta', diff > 0 ? 'worse' : 'better'] }, label),
+    ` on ${year} (${fmtMoney(before, 0)}${partial ? ', a part year' : ''})`);
 }
 
 App.registerView('year', function renderYear(body) {
@@ -5480,6 +5503,8 @@ App.registerView('year', function renderYear(body) {
   const year = reviewYear;
   const ys = Model.yearSummary(data, v.id, year);
   const prev = ys.prevYearTotal != null ? Model.yearSummary(data, v.id, year - 1) : null;
+  // The logbook's first year is a part year if it started after January.
+  const prevPartial = !!prev && Math.min(...Model.yearsWithData(data, v.id)) === year - 1 && prev.byMonth.findIndex(m => m.total > 0) > 0;
   const unit = Units.label();
 
   const pick = h('select', { id: 'year-pick', dataset: { focusKey: 'year-pick' }, value: String(year),
@@ -5502,7 +5527,7 @@ App.registerView('year', function renderYear(body) {
 
   body.append(h('div', { class: 'grid grid-4 grid-ruled' },
     App.stat({ label: `Spent in ${year}${ytd}`, value: fmtMoney(ys.total, 0), size: 'sm', tone: 'accent',
-      caption: changeEl(ys.total, ys.prevYearTotal, year - 1) || 'No earlier year to compare.' }),
+      caption: changeEl(ys.total, ys.prevYearTotal, year - 1, prevPartial) || 'No earlier year to compare.' }),
     App.stat({ label: 'Km driven', value: ys.km ? fmtNum(ys.km) : '—', unit: 'km', size: 'sm',
       caption: prev && prev.km ? `${fmtNum(prev.km)} km in ${year - 1}` : 'From the odometer readings.' }),
     App.stat({ label: 'Average efficiency', value: Units.format(ys.avgEfficiency), unit, size: 'sm',
