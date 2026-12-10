@@ -1,0 +1,266 @@
+# Vehicle Logbook: Plan
+
+A personal web app for tracking what a car costs to run in **Singapore**: fuel fill-ups, servicing, COE, road tax and insurance. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It looks like a motoring magazine, with section tabs down the side.
+
+**Status:** plan only, nothing built yet.
+
+## Technology
+
+**One self-contained `index.html` (inline CSS and JS). Data is kept in the browser's localStorage.**
+
+- No frameworks, build tools or dependencies. Open the file in a browser, or serve the folder with `python -m http.server`.
+- Charts are drawn as inline SVG by the app's own code, with no chart library.
+- No web fonts. A system serif stack (Georgia / "Times New Roman") for headlines and a system sans-serif for body text, so the page works offline.
+- **Known limitation:** the data lives in one browser on one machine. JSON backup export/import (Feature 7) keeps a copy or moves it to another browser.
+
+## Units and settings
+
+- Distance in **km**, fuel in **litres**, efficiency shown as **L/100 km** (default) or **km/L**, which you can switch in Settings.
+- **Defaults are for Singapore:** currency `S$`, dates shown as `10 Dec 2026` (`en-SG`), engine size in cc, and Singapore's rules for COE, road tax and inspection (see "Ownership: COE, road tax, insurance and car info"). The currency symbol is still a setting. Amounts are stored as plain numbers, so changing the symbol never changes the data.
+- Dates are stored as local `"YYYY-MM-DD"` strings, so they sort correctly as text.
+
+## Data model
+
+Everything is stored as one JSON object under the localStorage key `vlog-data`:
+
+```
+{
+  version: 1,
+  settings: { currency, efficiencyUnit: "l100" | "kml", warnDays, warnKm, activeVehicleId },
+  vehicles: [ { id, name, startOdometer, purchaseDate, purchasePrice,
+                engine: "petrol" | "diesel" | "hybrid" | "ev",
+                timingDrive: "belt" | "chain" | "unknown",
+                usage: "normal" | "severe",
+                info: {                                   // "car info", mirrors OneMotoring vehicle details
+                  vehicleNo, make, model, manufactureYear, engineCc, powerKw, colour,
+                  originalRegDate, regDate, omv, arfPaid, parfEligible,
+                  coeCategory: "A" | "B" | "C" | "D" | "E", coeQpPaid, coeStartDate, coeExpiryDate,
+                  coeTermYears: 10 | 5, coeRenewals, parfTier: "pre2023" | "2023" | "2026"
+                } } ],
+  fuel:     [ { id, vehicleId, date, odometer, litres, cost, fullTank, missedPrevious, station, note } ],
+  services: [ { id, vehicleId, templateId | null, name, kind: "replace" | "inspect",
+                intervalKm, intervalMonths, source: "default" | "manual" | "custom",
+                lastDoneDate, lastDoneKm, lastDoneEstimated, enabled, note } ],
+  serviceLog: [ { id, vehicleId, serviceId | null, date, odometer, cost, garage, note } ],
+  expenses: [ { id, vehicleId, type: "insurance" | "roadtax" | "coe" | "inspection" | "other",
+                date, amount, coversFrom, coversTo, note,
+                details: { … per type, see Ownership section } } ]
+}
+```
+
+- **Multiple vehicles** are supported from the start. Every record carries a `vehicleId`, and a vehicle picker in the masthead switches between cars. Most people will only ever have one, so with a single vehicle the picker just shows its name.
+- `services` holds the **schedule**: what is due and how often, e.g. "Engine oil, every 10,000 km or 12 months". `serviceLog` holds **what was done**. Logging a service against a schedule item moves that item's `lastDoneDate` / `lastDoneKm` forward.
+- `load()` passes saved data through `normalize()`. It fills in missing fields, drops records without the required numbers, removes duplicate ids and upgrades older `version`s, so saved data keeps loading when the format changes.
+
+## Calculations (pure functions, no DOM)
+
+**Current odometer** is the highest reading from any fuel or service record (or the vehicle's `startOdometer`).
+
+**Fuel efficiency (full-tank method).** The amount of fuel used over a stretch is only known between two **full** fills:
+- For each full fill, the distance is its odometer minus the previous full fill's odometer, and the litres are everything bought after that previous full fill, up to and including this one (so partial top-ups in between are counted).
+- L/100 km = litres ÷ distance × 100, and km/L = distance ÷ litres.
+- If a fill is marked **missed previous** (you forgot to log one), the stretch ending there is skipped. Its distance and litres are unknown.
+- The first fill is the baseline and has no efficiency figure.
+- Odometer readings that go backwards, or are equal to the previous one, are rejected when you enter them.
+
+**Cost per km:**
+- **Fuel cost per km** = fuel cost ÷ km over the same full-to-full stretches.
+- **Running cost per km** (overall and per year) = all costs (fuel, service, insurance, road tax, other) ÷ km driven in that period.
+
+**Trend.** Efficiency per stretch, plus a rolling average over the last 5 stretches to smooth out noise. The summary shows the latest figure against the long-run average ("4% better than usual").
+
+**Service due:**
+- By km: `lastDoneKm + intervalKm`. By date: `lastDoneDate + intervalMonths`. Whichever comes first wins.
+- **Estimated date for km-based items:** the remaining km ÷ average km per day, taken from the last 90 days of fuel records. That way "due in 1,200 km" can also say "about 3 weeks".
+- **Status:** **OK**, **Due soon** (within `warnDays`, default 30, or `warnKm`, default 1,000), or **Overdue**.
+
+**Yearly summary.** For each calendar year: totals for fuel, servicing (cost in `serviceLog`), insurance, road tax, COE (renewal payments) and other, plus the grand total, km driven, litres, average efficiency and running cost per km. Payments count in the year they were **paid**, which is simple and matches what you actually spent. Their `coversFrom` / `coversTo` are used for renewal reminders. **COE depreciation** (see Ownership) is shown as a separate line beside the total rather than added in, because no cash is spent.
+
+**Renewal reminders.** COE expiry, road tax expiry, insurance expiry and the LTA inspection due date all appear next to the service warnings. Each one's lead time is set in the Ownership section.
+
+## Features
+
+1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance and inspection dates that are due soon or overdue (amber / red), each linking to its entry. Below that, a small efficiency trend chart and the last 3 fill-ups.
+2. **Fuel log.** A form with date (defaults to today), odometer, litres, total cost, full tank (on by default), missed previous, and optional station and note. The price per litre is worked out and shown as you type. The table lists entries newest first, showing efficiency and cost per km for each full-to-full stretch. You can edit and delete entries, and deleting can be undone.
+3. **Fuel trends.** An SVG line chart of efficiency over time with the rolling average, plus a second chart of price per litre. Range buttons: 6 months, 1 year, all. Hovering or focusing a point shows its date and value.
+4. **Service schedule and log.**
+   - The schedule is a list of items, each with an interval in km and/or months, its last-done date and km, and its next-due status chip. A new vehicle starts with the **default maintenance schedule** (see that section). Each item shows a small source tag: "Default" for the general guideline or "Manual" once you have entered your owner's manual figure. You can switch items off and add your own.
+   - "Log service" records the date, odometer, cost, garage and which schedule items were done, all in one visit, and moves those items forward.
+   - The service history lists every logged service, newest first.
+5. **Ownership (car info, COE, road tax, insurance, other costs).** See "Ownership: COE, road tax, insurance and car info" below. It has a car-info card, a COE panel, a road tax panel, an insurance panel, and a list of other costs (parking season, ERP top-ups, car wash, accessories) entered with type, date and amount.
+6. **Yearly summary.** A year picker. A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km. Shows the change against the previous year where there is one.
+7. **Vehicles and settings.** Add, edit or remove a vehicle. Choose the currency symbol, efficiency unit and warning thresholds. **Backup:** export downloads `vehicle-logbook-YYYY-MM-DD.json`. Import checks the file, asks before replacing your data, and can be undone. A CSV export of the fuel log is optional.
+8. **Two-tab sync.** The `storage` event reloads the data and redraws, so two open tabs don't overwrite each other.
+9. **Input checks.** Numbers must be positive. An odometer reading has to fit between the readings before and after it in date order. Clear inline messages explain what is wrong, and nothing is saved until the form is valid.
+
+## Default maintenance schedule
+
+These are the general guidelines that service predictions start from. They come from published guidance (see Sources), converted from miles and rounded to whole numbers of km. Each one is a **starting point**, not advice for a specific car: the owner's manual always wins, and the Service tab says so in its intro. Where sources disagreed, I picked a middle-of-the-range value and noted the spread.
+
+**How the defaults are used:**
+- When a vehicle is added, the app creates one schedule item per row below that applies to its `engine` (and `timingDrive` for the timing belt). Each item is marked `source: "default"`.
+- **Last done unknown:** the item counts from the vehicle's `purchaseDate` / `startOdometer` and is flagged `lastDoneEstimated`. The row then shows "Not logged yet, confirm when this was last done", which keeps the first predictions from being overconfident.
+- **Singapore and severe use:** city driving in Singapore is mostly short trips in stop-and-go traffic and heat, which matches the manufacturers' severe-use description. So when a vehicle is added, the app asks "Mostly short trips / heavy traffic?", pre-ticked. The user can untick it.
+- **Severe use:** a vehicle with `usage: "severe"` (mostly short trips, stop-and-go traffic, towing, dusty roads, or extreme heat or cold) uses the **Severe** column. Manufacturers (e.g. Hyundai, Kia) publish separate, shorter severe-use schedules. Where no source figure was found, the app halves the normal interval, as a rule of thumb.
+- **Your own figures win:** editing an interval changes `source` to `"manual"`, and later updates to the defaults never overwrite it.
+- **Replace vs inspect:** "Inspect" items stand for a check, not a part swap. Logging them moves the item forward just the same. Parts that are replaced by condition (brake pads, shocks, tyres) get an inspect item plus an "expected life" hint that is shown in the row but not used for warnings.
+
+| Item | Kind | Normal: km / months | Severe: km / months | Applies to | Notes and spread in sources |
+|---|---|---|---|---|---|
+| Engine oil and filter | replace | 10,000 / 12 | 5,000 / 6 | petrol, diesel, hybrid | Synthetic oil is 5,000–10,000 mi (8,000–16,000 km). Conventional oil is 3,000–5,000 mi (5,000–8,000 km). One Kia manual says 7,500 km / 6 months. |
+| Tyre rotation | inspect | 10,000 / 6 | 8,000 / 6 | all | Sources range from 5,000 to 10,000 mi (8,000–16,000 km). All-wheel-drive cars need it more often. Check tread depth at the same time. |
+| Tyre replacement (age) | replace | — / 72 | — / 72 | all | Discount Tire says replace at 6 years. Michelin says have them inspected from 5 years and replace by 10. **Tread** is usually the real limit: the legal minimum is 1.6 mm, and 3 mm is advisable for wet roads. |
+| Wheel alignment check | inspect | 20,000 / 12 | 20,000 / 12 | all | No fixed standard interval; sources say to check it "as needed". This default is the app's own. Also check after new tyres, a pothole hit, or uneven tyre wear. |
+| Brake fluid | replace | 50,000 / 24 | 50,000 / 24 | all | Most say every 2–3 years or 30,000 mi (≈ 50,000 km). Honda says 3 years, Mercedes 2 years / 20,000 mi, and some Chevrolets up to 10 years. |
+| Brake pads and discs | inspect | 20,000 / 12 | 10,000 / 6 | all | Pads typically last 30,000–70,000 mi (50,000–110,000 km) and discs 40,000–70,000 mi. Stop-and-go driving and towing wear them faster. **Expected life:** pads about 60,000 km. |
+| Engine air filter | replace | 30,000 / 24 | 15,000 / 12 | petrol, diesel, hybrid | Sources range from 15,000 to 40,000 mi (24,000–64,000 km). Dusty or polluted areas need it sooner. |
+| Cabin air filter | replace | 20,000 / 12 | 10,000 / 12 | all | 15,000–30,000 mi (24,000–48,000 km), or once a year (AAA). Tesla says every 2–3 years. |
+| Coolant | replace | 100,000 / 60 | 100,000 / 60 | all | The spread is wide: a general flush around 60,000 mi (≈ 100,000 km), while a Kia manual says first at 210,000 km / 10 years, then every 30,000 km / 2 years. |
+| Spark plugs | replace | 100,000 / — | 60,000 / — | petrol, hybrid | Mazda says 120,000 km, a Kia manual 165,000 km. 100,000 km is a cautious default that also covers older plug types. |
+| Transmission fluid | replace | 60,000 / 48 | 40,000 / 36 | petrol, diesel, hybrid | 30,000–60,000 mi (48,000–96,000 km) in parts-store schedules, and up to 100,000 mi elsewhere. Mazda suggests checking it every 2 years. The manual matters most here. |
+| Timing belt | replace | 100,000 / 84 | 100,000 / 84 | belt-driven engines only | Sources range from 60,000 to 100,000 mi (96,000–160,000 km). Replace belts older than 7–10 years whatever the km. Chain engines skip this item. If `timingDrive` is unknown, the item is added but switched off, with a prompt to check. |
+| Suspension (shocks / struts) | inspect | 20,000 / 12 | 20,000 / 12 | all | KYB says inspect every year or 20,000 km. Replacement is by condition: typically 50,000–100,000 mi (80,000–160,000 km). Bouncing, leaks or uneven tyre wear mean it's time. **Expected life:** about 100,000 km. |
+| 12 V battery | inspect | — / 12 | — / 12 | all | Usually lasts 3–5 years. Hot climates shorten it, so testing should start from year 2. Singapore counts as hot, so the default is **test yearly from year 2, expected life 36 months**. |
+| Wiper blades | replace | — / 12 | — / 6 | all | Every 6–12 months, or sooner if they streak or chatter. No manufacturer interval. |
+| LTA periodic inspection | inspect | by car age | by car age | all | A legal requirement, handled by its own rule rather than a fixed interval (see Ownership). |
+
+**Predicting the due date ("predictive maintenance"):**
+- For each item, the due km is `lastDoneKm + intervalKm`, and the due date is `lastDoneDate + intervalMonths`. Whichever comes first wins, as in Calculations.
+- **Km-based due dates are estimated** from your driving rate: the average km per day over the last 90 days of fuel and service records, falling back to all records when there are fewer than 3. With fewer than 2 records, no estimate is shown.
+- The Overview "Coming up" panel lists the next items in due order, and **groups items due within 1,000 km or 30 days of each other** into one suggested garage visit ("Next visit around 14 Feb: oil and filter, cabin filter, tyre rotation"). This saves extra trips.
+- **Expected-life hints** (pads, shocks, battery, tyres) appear as a soft "approaching typical life" note once 80% of that life is used. They never turn red, because the only real test is an inspection.
+
+**Sources** (checked December 2026):
+- Engine oil, spark plugs, coolant, severe use: [O'Reilly schedule](https://www.oreillyauto.com/automotive-maintenance-schedule), [Kia owner's manual: scheduled maintenance](https://ownersmanual.kia.com/full_webhelp/YBC/2023/en_RG/topics/chapter7_4_6.html), [Mazda3 owner's manual](https://owners-manual.mazda.com/gen/en/mazda3/mazda3_8gd7ee17h/contents/07020106.html), [Hyundai severe usage](https://ownersmanual.hyundai.com/full_webhelp/LX2/2025/en_GN/idf828f760b7b.html), [CarGurus](https://cargurus.com/Cars/articles/the-car-maintenance-schedule-you-should-follow)
+- Brake fluid: [Cars.com](https://www.cars.com/articles/how-often-do-i-need-to-change-my-brake-fluid-1420680336417/), [Haynes](https://us.haynes.com/blogs/tips-tutorials/how-change-your-brake-fluid), [Motor1 (Honda)](https://www.motor1.com/news/780499/honda-brake-fluid-change/), [Audi](https://www.audiusa.com/us/web/en/service/parts/fluids/layer/brake-fluid.html)
+- Tyres: [Michelin: rotation](https://www.michelinman.com/auto/tips-and-advice/advice-auto/tire-maintenance/tire-rotation-how-to-rotate-tires), [Michelin: when to replace](https://www.michelin.ca/en/auto/learn/tire-buying-guide/when-to-replace-tires), [Discount Tire](https://www.discounttire.com/learn/when-to-replace-tires), [Tire Rack](https://www.tirerack.com/upgrade-garage/when-should-tires-be-replaced)
+- Suspension: [KYB](https://kyb.com/resources/shock-strut-basics/reasons-to-replace-shocks/), [Cars.com](https://www.cars.com/articles/how-often-should-i-replace-my-struts-or-shock-absorbers-1420683869648), [YourMechanic](https://www.yourmechanic.com/article/how-often-does-the-suspension-system-require-routine-maintenance)
+- Filters, transmission, alignment: [Tesla service intervals](https://www.tesla.com/en_CA/support/vehicle-maintenance), [AAA checklist](https://www.aaa.com/autorepair/articles/time-stamped-car-maintenance-checklist), [The Drive](https://www.thedrive.com/cars-101/36019/car-maintenance-schedule), [Yelp](https://www.yelp.com/article/car-maintenance-checklist-how-to-keep-your-car-in-top-condition)
+- Battery, timing belt: [AAA: timing belts](https://cluballiance.aaa.com/the-extra-mile/advice/car/when-should-timing-belts-be-replaced), [carwow](https://www.carwow.co.uk/editorial/owning-a-car/maintenance-repair-and-care/how-often-should-you-replace-your-timing-belt), [AAA Exchange](https://exchange.aaa.com/adulting-with-aaa/car-care/the-what-when-and-why-of-car-maintenance/)
+- Brake pads, discs, wipers: [Peddle](https://peddle.com/blog/maintenance-and-repair/maintenance-intervals-for-all-the-little-things-fluid-wipers-tires-brakes-etc), [TRW](https://www.trwaftermarket.com/globalassets/na/articles/when-to-do-what.pdf), [KBB](https://www.kbb.com/car-advice/car-maintenance-service-intervals/)
+
+In the app, the defaults live in one constant, `DEFAULT_SCHEDULE`, with one object per row (`templateId`, name, kind, normal and severe intervals, `appliesTo`, `expectedLifeKm` / `expectedLifeMonths`, short note). Updating a figure is then a one-line change. The Service tab has an "About these intervals" note giving this summary and the reminder to follow the owner's manual.
+
+## Ownership: COE, road tax, insurance and car info
+
+A tab, **"05 Ownership"**, for the paperwork side of owning a car in Singapore. The rules below come from LTA's OneMotoring pages (see Sources). They change from time to time, so every rule figure lives in one constant, `SG_RULES`, and the tab footer says "Rules as of <date>, check OneMotoring".
+
+**Getting the data in:** OneMotoring has no public API, and its vehicle details sit behind Singpass. So the app **does not connect to OneMotoring or scrape it**. Instead, the car-info form uses the same field names and order as OneMotoring's vehicle details, so you can copy them across in a couple of minutes. Each field has a hint saying where to find it ("OneMotoring → Vehicle details").
+
+### Car info card
+
+Shown like a magazine "spec sheet" box:
+- **Identity:** vehicle no., make, model, manufacture year, colour, engine capacity (cc) or power (kW for EVs), fuel type.
+- **Registration:** original registration date, registration date, **car age** (computed from the original registration date, e.g. "6 yrs 3 mths").
+- **Upfront costs:** OMV, ARF paid, purchase price (optional), PARF eligibility (yes / no).
+- **COE:** category (A–E), QP paid, start date, expiry date, term (10 or 5 years), number of renewals.
+- **Status chips** under the card: COE expiry, road tax expiry, insurance expiry and inspection due, each coloured OK / Due soon / Overdue.
+
+### COE
+
+- **Countdown:** months and days left until `coeExpiryDate`, with a progress bar of the COE term used.
+- **Reminders:** 12, 6 and 3 months before expiry. This gives time to decide between renewing and deregistering.
+- **Renewal options**, based on a **PQP** you type in (the Prevailing Quota Premium, the moving average of COE prices over the last 3 months; it's published on OneMotoring after each month's 2nd bidding exercise):
+  - **10-year renewal:** the full PQP.
+  - **5-year renewal:** 50% of the PQP, rounded up to the nearest dollar.
+  - **For categories A, B and D, a 5-year renewal can happen only once**, after which the car must be deregistered. The app shows this warning when `coeTermYears` is 5 and `coeRenewals ≥ 1`. Category C can keep renewing for 5 years at a time.
+  - **Early renewal:** the new period starts on the 1st of the month after renewing, and any unused part of the old COE is lost. The app shows how many months would be lost.
+  - **Late renewal:** allowed within 1 month after expiry, with a late fee of S$50–250 by engine size. After that the car must be disposed of. The app shows that fee when the date has passed.
+- **Paper value ("if deregistered today"):**
+  - **COE rebate** = QP (or PQP) paid × unused months ÷ COE term in months (120 for 10 years).
+  - **PARF rebate:** only if PARF-eligible and the car is not more than 10 years old. It is a percentage of the ARF paid that depends on age at deregistration. The percentage band depends on when the COE was obtained (`parfTier`):
+    - COE from the 2nd bidding exercise in Feb 2026 onwards: 30% (≤ 5 yrs), 25%, 20%, 15%, 10%, 5% (9–10 yrs), with a cap of **S$30,000**.
+    - From the 2nd bidding exercise in Feb 2023 to the 1st in Feb 2026: 75% down to 5% over the same age bands, with a cap of **S$60,000**.
+    - Before Feb 2023: 75% down to 50%, with no cap.
+  - **Paper value** = COE rebate + PARF rebate. After renewal, the PARF rebate is nil.
+  - It is shown as a small chart of paper value falling over the COE term, with "today" marked.
+- **COE depreciation:** (purchase price − paper value at the end of the term) ÷ years. This shows in the yearly summary as "COE depreciation (non-cash)". It needs `purchasePrice`; without it, the line is hidden.
+
+### Road tax
+
+- **Payment record:** date paid, amount, period (**6 or 12 months**), from / to dates and any late fee. Saved as an expense with `type: "roadtax"` and `details: { months, lateFee }`.
+- **Next expiry** = the latest `coversTo`. The first one can be typed in from OneMotoring's "Enquire road tax expiry date".
+- **Reminder** 30 days before expiry (`warnDays`). Shows the **readiness checklist** LTA requires, done at least 1 working day before renewing:
+  - ☐ **Insurance** covers the whole new road tax period. The app checks this against the insurance records and warns: "Your policy ends 3 Mar, before the road tax period ends."
+  - ☐ **Inspection passed**, if one is due (see Inspection).
+  - ☐ No outstanding fines (a manual tick).
+- **Expected amount:** the last 12-month amount paid, adjusted by the **age surcharge** for cars over 10 years (10% at more than 10 years, 20% at 11, 30% at 12, 40% at 13, 50% at 14 and over). For a 6-month period it's half. Shown as an estimate, e.g. "≈ S$1,068 (incl. 20% age surcharge)".
+- **Late renewal fees** (if the expiry date has passed): S$10–50 within 1 month, S$60–100 within 1–2.5 months, S$80–120 beyond 2.5 months, and S$230–270 beyond 3 months, by engine size. Also a reminder that using a car with expired road tax can bring a fine of up to S$2,000.
+
+### Insurance
+
+- **Policy record:** insurer, policy no., start and end dates, premium paid, **NCD %**, excess, and cover type (comprehensive / third party fire & theft / third party). Saved as an expense with `type: "insurance"`, `details: { insurer, policyNo, ncd, excess, cover }`.
+- **Reminder** 30 days before the end date. Shows the premium history (a line per year) and the NCD trend, so a renewal quote can be compared at a glance.
+- **Gap check:** a warning if the policies leave a gap or don't cover the current road tax period.
+
+### Inspection (LTA periodic inspection)
+
+- **Rule by car age** (from the original registration date): under 3 years, none; 3 to 10 years, **every 2 years**; over 10 years, **every year**.
+- **Next due date** is worked out from the original registration date and the last logged inspection. It can be overwritten with the date on LTA's notice, because LTA's own date always wins.
+- **Reminder** 3 months before it's due, when LTA sends its notice. The app also warns that an inspection done more than 3 months before the due date doesn't count for road tax renewal.
+- **Logging an inspection** (date, centre, fee, pass / fail) saves it as an expense with `type: "inspection"` and moves the due date forward.
+
+**Sources (LTA OneMotoring, read Dec 2026):** [Inspection](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/inspection.html), [COE renewal](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/coe-renewal.html), [Road tax](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/road-tax.html), [PARF and COE rebates](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/rebates/parf-coe-rebate.html), [LTA: revised PARF schedule (Feb 2026)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/2/news-releases/revision-parf-rebate-schedule-cap.html).
+
+## Look: magazine style
+
+- **Layout:** a full-height **side tab rail** on the left. Each tab is a section of the "magazine": **01 Overview, 02 Fuel, 03 Trends, 04 Service, 05 Ownership** (car info, COE, road tax, insurance, inspection, other costs), **06 Year in Review, 07 Garage** (vehicles and settings). The open tab sits flush with the page, like a printed index tab. Each tab has a number and a short title ("02 Fuel"), set vertically or as a compact label.
+- **Masthead** across the top of the content: the magazine-style title "THE LOGBOOK", an issue line ("Issue · December 2026 · Toyota Corolla"), and the vehicle picker.
+- **Typography:** big serif headlines, small-caps section kickers ("FUEL ECONOMY"), a drop cap on each section's opening line, thin rules between columns, and big "pull-quote" numbers for the key stats (e.g. **6.4** L/100 km).
+- **Grid:** content in 2 or 3 columns on wide screens, so cards and tables read like magazine columns. Tables are set in tabular figures.
+- **Palette:** an off-white paper background (`#F6F2EA`), near-black ink (`#1C1A17`), one strong accent (deep red `#B3261E`) for headlines and overdue items, amber for "due soon", and muted grey for secondary text. Chart categories use 5 distinct, colour-blind-safe colours. There is a dark theme ("night edition") with the same structure. All colours are CSS variables on `:root`, swapped under `[data-theme="dark"]`.
+- **Narrow screens (≤ 720px):** the side rail becomes a horizontal, scrollable tab strip under the masthead, and columns stack.
+- **Accessibility:** the tabs are an ARIA `tablist` set vertically (`aria-orientation="vertical"`), with arrow-key navigation. Charts have a text summary and a "show as table" toggle. Animations respect `prefers-reduced-motion`.
+
+## Architecture (inside `index.html`)
+
+```
+<head>   theme script (applies saved theme before paint), <style> (tokens → layout → components)
+<body>   masthead · side tab rail · one <section> per tab · toast · dialogs
+<script>
+  1. Store      load() / save() / normalize() / migrate(), with one in-memory `state` object
+  2. Model      pure calculations: odometer, efficiencyStretches(), costPerKm(),
+                serviceStatus(), yearSummary(), renewals(),
+                carAge(), coeStatus(), coeRenewalCost(), paperValue(), roadTaxEstimate(),
+                inspectionDue(), insuranceGaps()   ← no DOM, easy to check in the console
+                constants: DEFAULT_SCHEDULE, SG_RULES (PARF tiers, surcharges, late fees, inspection ages)
+  3. Charts     lineChart(), stackedBars(), sparkline(): data in, SVG element out
+  4. Views      renderOverview(), renderFuel(), renderTrends(), renderService(),
+                renderOwnership(), renderYear(), renderGarage(), each rebuilding its own section
+  5. Router     tab ↔ URL hash (#fuel, #service …), so reload and the back button keep your place
+  6. Actions    add / edit / delete per record type → mutate state → save() → render(currentTab)
+  7. Shell      tabs, toast with Undo, confirm dialog, backup import/export, storage-event sync
+```
+
+- **One-way flow:** an action changes `state`, then `save()`, then the open tab redraws. The rendering code never changes data.
+- Calculated figures are **never stored**. They are recomputed from the raw records on every render, so editing an old fill-up fixes every figure after it.
+- Only the visible tab is rendered. The others render when opened.
+
+## Build order
+
+1. Shell: masthead, side tabs, hash routing, theme tokens, the empty sections.
+2. Store and data model with `normalize()`, plus the vehicle setup in Garage (a car is needed before anything else).
+3. Fuel log form and table, then efficiency and cost-per-km calculations.
+4. Trends charts.
+5. Service schedule, service log and due status, plus the Overview "Coming up" panel.
+6. Ownership: car info card, COE panel (countdown, renewal cost, paper value), road tax with its checklist, insurance, inspection, other costs, and all their reminders.
+7. Yearly summary with the stacked chart.
+8. Backup export/import, two-tab sync, dark theme, narrow-screen layout and accessibility polish.
+
+## Testing (manual, in the browser)
+
+- Efficiency: enter full / partial / full fills and check the litres are added up correctly. A "missed previous" fill skips its stretch. A backwards odometer reading is rejected.
+- Defaults: a petrol car with a timing belt gets all the default items. An EV gets no oil, air filter, spark plugs, transmission fluid or timing belt. "Severe" switches to the shorter intervals. An edited interval stays when the defaults change.
+- Service: an item past its km or its date shows Overdue. Within the thresholds it shows Due soon. Logging it moves it to OK.
+- Ownership: work through one car by hand and compare with the app: COE rebate, PARF rebate in each `parfTier` (including the cap), and 5- and 10-year renewal costs. Road tax with the surcharge at 10, 11 and 14+ years. Inspection due for a 2-year-old, 5-year-old and 11-year-old car. Insurance ending before the road tax period shows the warning. A category A car on a 5-year COE that has already been renewed shows the "must deregister" note.
+- The yearly totals match the sum of the records. A year with no data shows an empty state.
+- Data survives a reload. A backup can be exported, imported and undone. Changes show up in a second tab.
+- Both themes look right, and so does a narrow window.
+
+## Open questions
+
+- **Road tax amount:** the plan estimates it from the last amount paid. LTA also publishes a formula based on engine cc (or kW for EVs), which could fill in the first estimate. I haven't verified that formula yet.
+- **COE depreciation:** include it in the yearly summary (as a separate non-cash line, as planned), or leave it out entirely?
+- **Default intervals:** they're middle-of-the-range general figures. If the car's make and model is known, its owner's manual figures could replace them from the start.
+- **Insurance across years:** count it when paid (planned) or spread over the cover period?
+- **Multiple vehicles:** planned in. Drop it if only one car will ever be tracked, which would make the UI a little simpler.
