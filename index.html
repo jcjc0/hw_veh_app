@@ -946,6 +946,29 @@ img, svg { max-width: 100%; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   VIEWS: Overview, Fuel, Trends, Garage
+   ========================================================================== */
+/* Contain visually-hidden (position:absolute) labels inside scrolling tables, so they can't widen the page. */
+.table-wrap { position: relative; }
+.first-run { padding: var(--space-6) var(--space-5); }
+.first-run-title { margin: 0; font: 700 var(--fs-xl)/1.1 var(--serif); }
+.seg { display: inline-flex; border: 1px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
+.seg .btn { border: 0; border-radius: 0; }
+.seg .btn + .btn { border-left: 1px solid var(--ink); }
+.seg .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.ppl-readout { font: 700 1.15rem/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.table .num.strong { font-weight: 700; }
+.table tr.is-highlight td { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.row-tags { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); margin-left: var(--space-2); vertical-align: middle; }
+.row-sub { display: block; max-width: 22rem; }
+.coming-link { text-align: left; }
+.spark-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.spark-wrap .sparkline { max-width: 100%; height: auto; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: .3rem var(--space-4); margin: 0 0 var(--space-4); font-size: var(--fs-sm); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
 </style>
 </head>
 <body>
@@ -3369,112 +3392,6 @@ const Charts = (() => {
 window.Charts = Charts;
 
 /* =====================================================================
-   DEMO — remove  (sample Overview so the shell can be checked visually)
-   ===================================================================== */
-App.registerView('overview', function demoOverview(body) {
-  let seed = 7;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const eff = [];
-  for (let d = new Date(2025, 5, 3); d <= new Date(2026, 11, 5); d.setDate(d.getDate() + 12 + Math.floor(rand() * 8))) {
-    eff.push({ x: toISODate(d), y: +(6.1 + Math.sin(eff.length / 4) * 0.35 + rand() * 0.6).toFixed(2) });
-  }
-  const avg = eff.map((p, i) => {
-    const win = eff.slice(Math.max(0, i - 4), i + 1);
-    return { x: p.x, y: +(win.reduce((a, q) => a + q.y, 0) / win.length).toFixed(2) };
-  });
-  const categories = [
-    { key: 'fuel', label: 'Fuel' }, { key: 'service', label: 'Service' }, { key: 'insurance', label: 'Insurance' },
-    { key: 'roadtax', label: 'Road tax' }, { key: 'coe', label: 'COE' }, { key: 'inspection', label: 'Inspection' }, { key: 'other', label: 'Other' },
-  ];
-  const bars = MONTHS_SHORT.map((m, i) => ({
-    label: m,
-    values: {
-      fuel: 170 + Math.round(rand() * 90),
-      service: i === 2 ? 386 : i === 8 ? 642 : 0,
-      insurance: i === 3 ? 1462 : 0,
-      roadtax: i === 6 ? 742 : 0,
-      inspection: i === 9 ? 70 : 0,
-      other: 30 + Math.round(rand() * 80),
-    },
-  }));
-
-  const lineChart = Charts.line({
-    title: 'Fuel economy',
-    yLabel: 'L/100 km',
-    unit: 'L/100 km',
-    series: [
-      { name: 'Each tank', points: eff, colour: 'fuel' },
-      { name: '5-tank average', points: avg, colour: '--ink', dashed: true },
-    ],
-  });
-  Charts.toggleTable(lineChart, [['Date', 'L/100 km', '5-tank avg'], ...eff.map((p, i) => [fmtDate(p.x), p.y, avg[i].y])]);
-
-  const barChart = Charts.stackedBars({ title: 'Spending by month, 2026', categories, bars });
-  Charts.toggleTable(barChart, bars.map(b => ({ Month: b.label, ...Object.fromEntries(categories.map(c => [c.label, b.values[c.key] || 0])) })));
-
-  const demoForm = () => h('form', null,
-    h('div', { class: 'form-grid' },
-      field({ label: 'Date', name: 'date', type: 'date', value: App.today(), required: true }),
-      field({ label: 'Odometer', name: 'odometer', type: 'number', required: true, suffix: 'km', hint: 'Must be above 48,210 km', attrs: { min: 0, step: 1, inputmode: 'numeric' } }),
-      field({ label: 'Litres', name: 'litres', type: 'number', required: true, suffix: 'L', attrs: { min: 0.01, step: 0.01 } }),
-      field({ label: 'Total cost', name: 'cost', type: 'number', required: true, suffix: 'S$', attrs: { min: 0.01, step: 0.01 } }),
-      field({ label: 'Grade', name: 'grade', type: 'select', value: '95', options: ['92', '95', '98', { value: 'diesel', label: 'Diesel' }] })),
-    field({ label: 'Full tank', name: 'fullTank', type: 'checkbox', value: true, hint: 'Efficiency is worked out between full tanks.' }),
-    field({ label: 'Note', name: 'note', type: 'textarea' }));
-
-  body.append(
-    h('p', { class: 'lede dropcap' },
-      'This is a demonstration cover, set with sample figures so the type, rules and charts can be checked. The real Overview will show the latest efficiency, cost per kilometre and spend this year, with everything that is coming due.'),
-    h('div', { class: 'grid grid-3 grid-ruled' },
-      App.stat({ label: 'Latest efficiency', value: '6.4', unit: 'L/100 km', caption: h('span', null, h('em', { class: 'delta better' }, '4% better'), ' than usual'), tone: 'accent' }),
-      App.stat({ label: 'Cost per km, 2026', value: fmtMoney(0.312), unit: 'all-in', caption: 'Fuel, servicing, insurance and road tax together.' }),
-      App.stat({ label: 'Spent this year', value: fmtMoney(7842, 0), caption: h('span', null, h('em', { class: 'delta worse' }, '+S$412'), ' on last year') })),
-    h('div', { class: 'strip' },
-      h('p', { class: 'strip-title' }, 'COE: 4 yrs 2 mths left'),
-      Charts.progress(0.58, 'Term used', { valueText: '58% · expires 14 Feb 2031' })),
-    h('div', { class: 'grid grid-2' },
-      h('div', { class: 'card card-accent' },
-        h('div', { class: 'card-head' }, h('h3', { class: 'card-title' }, 'Coming up'), App.chip('soon', '3 items')),
-        h('ul', { class: 'list-ruled' },
-          h('li', { class: 'split' }, h('span', null, h('strong', null, 'Engine oil and filter'), h('br'), h('span', { class: 'muted small' }, 'Due in 640 km, about 3 weeks')), App.chip('soon')),
-          h('li', { class: 'split' }, h('span', null, h('strong', null, 'Road tax'), h('br'), h('span', { class: 'muted small' }, 'Expired ' + fmtDate('2026-12-01'))), App.chip('overdue')),
-          h('li', { class: 'split' }, h('span', null, h('strong', null, 'Insurance renewal'), h('br'), h('span', { class: 'muted small' }, 'Ends ' + fmtDate('2027-03-03'))), App.chip('ok')),
-          h('li', { class: 'split' }, h('span', null, h('strong', null, 'Timing belt'), h('br'), h('span', { class: 'muted small' }, 'Switched off, check your manual')), App.chip('off')))),
-      h('div', { class: 'spec-sheet' },
-        h('h3', { class: 'spec-title' }, 'Spec sheet'),
-        h('h4', { class: 'spec-group' }, 'Identity'),
-        h('dl', null,
-          h('dt', null, 'Vehicle no.'), h('dd', null, 'SMX 1234 A'),
-          h('dt', null, 'Make / model'), h('dd', null, 'Toyota Corolla Altis'),
-          h('dt', null, 'Engine'), h('dd', null, fmtNum(1598) + ' cc'),
-          h('dt', null, 'Car age'), h('dd', null, '6 yrs 3 mths')),
-        h('h4', { class: 'spec-group' }, 'COE'),
-        h('dl', null,
-          h('dt', null, 'Category'), h('dd', null, 'A'),
-          h('dt', null, 'QP paid'), h('dd', null, fmtMoney(41010, 0)),
-          h('dt', null, 'Expiry'), h('dd', null, fmtDate('2031-02-14'))))),
-    h('div', { class: 'grid grid-2' }, lineChart, barChart),
-    h('div', { class: 'stack' },
-      h('h3', { class: 'mb-0' }, 'Last three fill-ups'),
-      h('div', { class: 'table-wrap' },
-        h('table', { class: 'table' },
-          h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', { class: 'num' }, 'Odometer'), h('th', { class: 'num' }, 'Litres'), h('th', { class: 'num' }, 'Cost'), h('th', { class: 'num' }, 'L/100 km'), h('th', null, 'Trend'))),
-          h('tbody', null, eff.slice(-3).reverse().map((p, i) => h('tr', null,
-            h('td', null, fmtDate(p.x)), h('td', { class: 'num' }, fmtNum(48210 - i * 512) + ' km'), h('td', { class: 'num' }, fmtNum(38.4 - i * 2.1, 2)),
-            h('td', { class: 'num' }, fmtMoney(108.7 - i * 6)), h('td', { class: 'num' }, fmtNum(p.y, 1)),
-            h('td', null, Charts.sparkline(eff.slice(-12 - i, eff.length - i).map(q => q.y), { colour: 'fuel', label: 'Efficiency, last 12 tanks' })))))))),
-    h('div', { class: 'cluster' },
-      h('button', { class: 'btn btn-primary', type: 'button', onClick: () => App.toast('Fill-up on 5 Dec deleted.', { undo: () => App.toast('Restored.') }) }, 'Show toast'),
-      h('button', { class: 'btn', type: 'button', onClick: async () => App.toast((await App.confirm('Delete the fill-up on 5 Dec 2026? You can undo this for a few seconds.', { title: 'Delete fill-up?', okLabel: 'Delete', danger: true })) ? 'Confirmed.' : 'Cancelled.') }, 'Confirm dialog'),
-      h('button', { class: 'btn btn-ghost', type: 'button', onClick: async () => {
-        const r = await App.openForm('Log a fill-up', demoForm(), { kicker: 'Fuel', validate: d => ({ odometer: d.odometer != null && d.odometer <= 48210 ? 'Must be more than the last reading, 48,210 km.' : '' }) });
-        App.toast(r.action === 'submit' ? `Saved: ${fmtNum(r.data.litres, 2)} L for ${fmtMoney(r.data.cost)}` : 'Form cancelled.');
-      } }, 'Form dialog'),
-      h('button', { class: 'btn btn-danger btn-sm', type: 'button' }, 'Danger')));
-});
-/* /DEMO — remove */
-
-/* =====================================================================
    SHELL 11 · START
    ===================================================================== */
 function startShell() {
@@ -3488,6 +3405,820 @@ function startShell() {
 // Deferred so scripts placed after this one can register views before the first render.
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startShell);
 else startShell();
+</script>
+
+<script id="views">
+'use strict';
+/*
+ * THE LOGBOOK: Store + views (Overview, Fuel, Trends, Garage)
+ * Built on the shell (<script id="app">) and the pure Model (<script id="model">).
+ *
+ * STORE API  (global `Store`, for every view)
+ * ---------------------------------------------------------------------------
+ *   Store.data                    the whole data object (READ-ONLY: never mutate it directly)
+ *   Store.settings                Store.data.settings
+ *   Store.vehicles()              Store.data.vehicles
+ *   Store.vehicleId()             active vehicle id (settings.activeVehicleId, else first vehicle) | null
+ *   Store.vehicle()               active vehicle object | null
+ *   Store.hasVehicle()            true when at least one vehicle exists
+ *   Store.update(fn, opts)        the ONE way to change data:
+ *                                   fn(draft) gets a deep copy of the data to mutate in place;
+ *                                   return false from fn to cancel (nothing saved).
+ *                                   The draft is then passed through Model.normalize, saved to
+ *                                   localStorage, the masthead is synced and the open tab redrawn.
+ *                                   opts: { undo: 'Toast text'  -> toast with an Undo button
+ *                                           toast: 'Toast text' -> plain toast (ignored if undo given)
+ *                                           focus: 'focus-key'  -> element to focus if the focused
+ *                                                                  element disappears in the redraw }
+ *                                   Returns fn's return value (false if cancelled).
+ *   Store.replace(data, opts)     replace everything (backup import); same opts as update
+ *   Store.setActiveVehicle(id)    switch the vehicle shown on every tab
+ *   Store.refresh(focusKey?)      re-sync masthead + redraw the open tab, keeping focus (see below)
+ *
+ * Focus keys: give buttons a `dataset: { focusKey: 'something-unique' }`. After a redraw the element
+ * with the same key gets focus back, so focus returns sensibly after dialogs, deletes and undos.
+ *
+ * Units (efficiency unit setting):  Units.key() -> 'l100'|'kml', Units.label() -> 'L/100 km'|'km/L',
+ *   Units.value({l100,kml}) -> number|null, Units.format({l100,kml}, dp=1) -> '6.4' | '—'.
+ *
+ * First run: App.registerView(name, fn, { needsVehicle = name !== 'garage' }) is wrapped here, so a
+ * view registered after this script only runs when a vehicle exists; otherwise the tab shows the
+ * "start in the Garage" prompt. Views can therefore assume Store.vehicle() is not null.
+ *
+ * Two-tab sync: a `storage` event for "vlog-data" reloads and redraws. If a dialog is open the reload
+ * waits until it closes, and Store.update() always reloads first if another tab saved meanwhile.
+ */
+
+/* =====================================================================
+   VIEWS 1 · STORE
+   ===================================================================== */
+const Store = (() => {
+  const KEY = 'vlog-data';
+  let state = Model.emptyData();
+  let externalPending = false;   // another tab saved while a dialog was open
+
+  function readRaw() {
+    let text = null;
+    try { text = localStorage.getItem(KEY); } catch (e) { return { raw: null, ok: false, text: null }; }
+    if (text == null) return { raw: null, ok: true, text: null };
+    try { return { raw: JSON.parse(text), ok: true, text }; } catch (e) { return { raw: null, ok: false, text }; }
+  }
+
+  function load() {
+    const { raw, ok, text } = readRaw();
+    if (!ok && text) {
+      // Keep the unreadable copy rather than overwrite it on the next save.
+      try { localStorage.setItem(KEY + '-unreadable', text); } catch (e) { /* ignore */ }
+      console.warn('[store] saved data could not be parsed; kept a copy under "' + KEY + '-unreadable".');
+    }
+    const { data, changed } = Model.normalize(raw);
+    state = data;
+    externalPending = false;
+    if (changed && raw != null) save();   // upgrade / repair saved data once
+    return state;
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+    catch (e) {
+      console.error('[store] save failed', e);
+      App.toast('Could not save: browser storage is full or blocked. Export a backup from the Garage.');
+      return false;
+    }
+  }
+
+  const vehicleId = () => {
+    const id = state.settings.activeVehicleId;
+    return state.vehicles.some(v => v.id === id) ? id : (state.vehicles[0] ? state.vehicles[0].id : null);
+  };
+  const vehicle = () => Model.findVehicle(state, vehicleId());
+
+  function syncShell() {
+    App.config.currency = state.settings.currency;
+    App.setVehicles(state.vehicles.map(v => ({ id: v.id, name: v.name })), vehicleId());
+  }
+
+  function focusByKey(key) {
+    if (!key) return false;
+    const el = document.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
+    if (!el || el.disabled || el.closest('[hidden]')) return false;
+    el.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** Re-sync the masthead and redraw the open tab, putting focus back where it was. */
+  function refresh(fallbackKey) {
+    syncShell();
+    const main = document.getElementById('main');
+    const a = document.activeElement;
+    const key = a && a.dataset ? a.dataset.focusKey : null;
+    const wasInMain = !!(a && main.contains(a));
+    App.rerender();
+    if (focusByKey(key) || focusByKey(fallbackKey)) return;
+    if (wasInMain && !main.contains(document.activeElement)) {
+      const panel = document.getElementById('tab-' + App.currentTab);
+      if (panel) panel.focus({ preventScroll: true });
+    }
+  }
+
+  function restore(snapshot) {
+    state = snapshot;
+    save();
+    refresh();
+    App.toast('Undone.');
+  }
+
+  function update(fn, opts = {}) {
+    if (externalPending) load();
+    const before = state;                // never mutated: updates always build a new object
+    const draft = structuredClone(state);
+    const result = fn(draft);
+    if (result === false) return false;
+    state = Model.normalize(draft).data;
+    save();
+    refresh(opts.focus);
+    if (opts.undo) App.toast(opts.undo, { undo: () => restore(before) });
+    else if (opts.toast) App.toast(opts.toast);
+    return result;
+  }
+
+  function replace(data, opts = {}) {
+    return update(d => {
+      for (const k of Object.keys(d)) delete d[k];
+      Object.assign(d, structuredClone(data));
+    }, opts);
+  }
+
+  function setActiveVehicle(id) {
+    if (id === vehicleId()) return;
+    update(d => { d.settings.activeVehicleId = id; });
+  }
+
+  const dialogOpen = () => ['form-dialog', 'confirm-dialog'].some(id => document.getElementById(id).open);
+
+  // Two-tab sync.
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY && e.key !== null) return;
+    if (dialogOpen()) { externalPending = true; return; }
+    load();
+    refresh();
+  });
+  for (const id of ['form-dialog', 'confirm-dialog']) {
+    // setTimeout: let a submit handler's Store.update (which reloads first) run before this.
+    document.getElementById(id).addEventListener('close', () => setTimeout(() => {
+      if (externalPending && !dialogOpen()) { load(); refresh(); }
+    }, 0));
+  }
+
+  return {
+    KEY, load, save, update, replace, setActiveVehicle, refresh, vehicleId, vehicle,
+    get data() { return state; },
+    get settings() { return state.settings; },
+    vehicles: () => state.vehicles,
+    hasVehicle: () => state.vehicles.length > 0,
+  };
+})();
+window.Store = Store;
+
+const Units = {
+  key: () => (Store.settings.efficiencyUnit === 'kml' ? 'kml' : 'l100'),
+  label: () => (Units.key() === 'kml' ? 'km/L' : 'L/100 km'),
+  value: o => (o && o[Units.key()] != null ? o[Units.key()] : null),
+  format: (o, dp = 1) => fmtNum(Units.value(o), dp),
+};
+window.Units = Units;
+
+/* =====================================================================
+   VIEWS 2 · SHARED HELPERS  first-run prompt, downloads, CSV
+   ===================================================================== */
+const ENGINE_LABELS = { petrol: 'Petrol', diesel: 'Diesel', hybrid: 'Hybrid', ev: 'Electric (EV)' };
+const DRIVE_LABELS = { belt: 'Timing belt', chain: 'Timing chain', unknown: 'Not sure' };
+const plural = (n, one, many = one + 's') => `${fmtNum(n)} ${n === 1 ? one : many}`;
+
+/** The magazine-style "no car yet" page shown on every tab until a vehicle exists. */
+function firstRunPrompt(body, tab) {
+  const onGarage = tab === 'garage';
+  body.append(h('div', { class: 'card card-accent first-run stack' },
+    h('p', { class: 'kicker' }, 'First edition'),
+    h('h3', { class: 'first-run-title' }, 'Every logbook starts with a car'),
+    h('p', { class: 'lede dropcap m-0' },
+      'Tell the Garage about your car: its name, its engine and the odometer reading today. ',
+      'From then on every fill-up, service and renewal lands in these pages, and the cover works out ',
+      'what it all costs per kilometre.'),
+    h('div', { class: 'cluster' },
+      onGarage
+        ? h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'veh-add-first' }, onClick: () => openVehicleForm() }, 'Add your first car')
+        : h('button', { type: 'button', class: 'btn btn-primary', onClick: () => App.go('garage') }, 'Go to the Garage'),
+      h('span', { class: 'muted small' }, 'Your data stays in this browser.'))));
+}
+
+// Wrap registerView so every tab (except Garage) shows the first-run prompt when there is no car.
+const shellRegisterView = App.registerView;
+App.registerView = function (name, fn, { needsVehicle = name !== 'garage' } = {}) {
+  const view = needsVehicle
+    ? function (body, ctx) { return Store.hasVehicle() ? fn(body, ctx) : firstRunPrompt(body, name); }
+    : fn;
+  return shellRegisterView.call(App, name, view);
+};
+// Placeholders still waiting for their real views get the same guard.
+for (const name of ['service', 'ownership', 'year']) App.registerView(name, VIEWS[name]);
+
+function downloadFile(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = h('a', { href: url, download: filename, hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** One CSV cell. Text that starts like a formula is prefixed with ' so spreadsheets don't run it. */
+function csvCell(v) {
+  if (v == null) return '';
+  let s = String(v);
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+const slug = s => String(s || 'car').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'car';
+
+function exportFuelCsv() {
+  const v = Store.vehicle();
+  if (!v) return;
+  const fills = Model.fuelFor(Store.data, v.id);
+  const byEnd = new Map(Model.efficiencyStretches(fills).map(s => [s.endId, s]));
+  const r = (n, dp) => (n == null ? '' : +n.toFixed(dp));
+  const rows = [['Date', 'Odometer (km)', 'Litres', 'Cost', 'Price per litre', 'Full tank', 'Missed previous',
+    'Station', 'Note', 'Stretch (km)', 'L/100 km', 'km/L', 'Fuel cost per km']];
+  for (const f of fills) {
+    const s = byEnd.get(f.id);
+    rows.push([f.date, f.odometer, f.litres, f.cost, r(f.cost / f.litres, 3), f.fullTank ? 'yes' : 'no',
+      f.missedPrevious ? 'yes' : 'no', f.station, f.note,
+      s ? s.km : '', s ? r(s.l100, 2) : '', s ? r(s.kml, 2) : '', s ? r(s.costPerKm, 4) : '']);
+  }
+  downloadFile(`vehicle-logbook-fuel-${slug(v.name)}-${App.today()}.csv`,
+    '﻿' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  App.toast(`Fuel log exported: ${plural(fills.length, 'fill-up')}.`);
+}
+
+/* =====================================================================
+   VIEWS 3 · 02 FUEL  form, table, delete with undo
+   ===================================================================== */
+function openFuelForm(rec) {
+  const v = Store.vehicle();
+  if (!v) return;
+  const editing = !!rec;
+  const others = Model.fuelFor(Store.data, v.id).filter(r => !rec || r.id !== rec.id);
+  const last = others[others.length - 1];
+  const readout = h('output', { class: 'ppl-readout', 'aria-live': 'polite' }, '—');
+
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : App.today(), required: true, attrs: { max: App.today() } }),
+      field({ label: 'Odometer', name: 'odometer', type: 'number', value: rec ? rec.odometer : '', required: true, suffix: 'km',
+        hint: last ? `Last reading ${fmtNum(last.odometer)} km on ${fmtDate(last.date)}.` : `Logbook started at ${fmtNum(v.startOdometer)} km.`,
+        attrs: { min: 0 } }),
+      field({ label: 'Litres', name: 'litres', type: 'number', value: rec ? rec.litres : '', required: true, suffix: 'L', attrs: { min: 0.01 } }),
+      field({ label: 'Total cost', name: 'cost', type: 'number', value: rec ? rec.cost : '', required: true, suffix: App.config.currency, attrs: { min: 0.01 } })),
+    h('p', { class: 'ppl m-0' }, h('span', { class: 'muted' }, 'Price per litre '), readout),
+    field({ label: 'Full tank', name: 'fullTank', type: 'checkbox', value: rec ? rec.fullTank : true,
+      hint: 'Filled until the pump clicked off. Efficiency is worked out between full tanks.' }),
+    field({ label: 'Missed the previous fill-up', name: 'missedPrevious', type: 'checkbox', value: rec ? rec.missedPrevious : false,
+      hint: 'Tick if you forgot to log the one before this. That stretch is left out of the figures.' }),
+    h('div', { class: 'form-grid' },
+      field({ label: 'Station', name: 'station', value: rec ? rec.station : '', hint: 'Optional, e.g. "Shell Bukit Timah".', attrs: { maxlength: 80 } }),
+      field({ label: 'Note', name: 'note', value: rec ? rec.note : '', hint: 'Optional.', attrs: { maxlength: 200 } })));
+
+  const updateReadout = () => {
+    const l = parseFloat(form.elements.litres.value), c = parseFloat(form.elements.cost.value);
+    readout.textContent = l > 0 && c > 0 ? fmtMoney(c / l, 2) + ' a litre' : '—';
+  };
+  form.addEventListener('input', updateReadout);
+  updateReadout();
+
+  const validate = d => {
+    const errs = {};
+    if (d.date && d.date > App.today()) errs.date = 'The date can\'t be in the future.';
+    for (const e of Model.validateFuel(Store.data, { id: rec && rec.id, vehicleId: v.id, date: d.date, odometer: d.odometer, litres: d.litres, cost: d.cost })) {
+      if (!errs[e.field]) errs[e.field] = e.message;
+    }
+    return errs;
+  };
+
+  App.openForm(editing ? 'Edit fill-up' : 'Log a fill-up', form, {
+    kicker: 'Fuel', submitLabel: editing ? 'Save changes' : 'Save fill-up', validate,
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    const entry = {
+      vehicleId: v.id, date: d.date, odometer: d.odometer, litres: d.litres, cost: d.cost,
+      fullTank: d.fullTank, missedPrevious: d.missedPrevious, station: d.station, note: d.note,
+    };
+    const ok = Store.update(data => {
+      if (!editing) { data.fuel.push(Object.assign({ id: Model.newId() }, entry)); return true; }
+      const i = data.fuel.findIndex(x => x.id === rec.id);
+      if (i < 0) return false;
+      data.fuel[i] = Object.assign({}, data.fuel[i], entry);
+      return true;
+    }, {
+      undo: editing ? `Fill-up on ${fmtDate(d.date)} updated.` : `Fill-up saved: ${fmtNum(d.litres, 2)} L for ${fmtMoney(d.cost)}.`,
+      focus: 'fuel-add',
+    });
+    if (ok === false) App.toast('That fill-up was deleted in another tab, so the change was not saved.');
+  });
+}
+
+function deleteFuel(rec) {
+  Store.update(d => { d.fuel = d.fuel.filter(x => x.id !== rec.id); },
+    { undo: `Fill-up on ${fmtDate(rec.date)} deleted.`, focus: 'fuel-add' });
+}
+
+App.registerView('fuel', function renderFuel(body, { sub }) {
+  const v = Store.vehicle();
+  const fills = Model.fuelFor(Store.data, v.id);
+  const fs = Model.fuelSummary(Store.data, v.id);
+  const byEnd = new Map(fs.stretches.map(s => [s.endId, s]));
+  const unit = Units.label();
+
+  const actions = h('div', { class: 'cluster' },
+    h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'fuel-add' }, onClick: () => openFuelForm() }, '+ Log a fill-up'),
+    fills.length ? h('button', { type: 'button', class: 'btn btn-ghost', onClick: exportFuelCsv }, 'Export CSV') : null);
+
+  body.append(h('div', { class: 'split' },
+    h('p', { class: 'lede m-0' }, fills.length
+      ? `${plural(fills.length, 'fill-up')} for ${v.name}, ${fmtNum(fs.totalLitres, 1)} litres and ${fmtMoney(fs.totalCost, 0)} in all.`
+      : `No fill-ups for ${v.name} yet. Log one each time you visit the pump.`),
+    actions));
+
+  if (!fills.length) {
+    body.append(App.empty('Fill up to the click, note the odometer and the receipt, and log it here. Efficiency appears from the second full tank.'));
+    return;
+  }
+
+  body.append(h('div', { class: 'grid grid-4 grid-ruled' },
+    App.stat({ label: 'Latest', value: Units.format(fs.latest), unit, size: 'sm', tone: 'accent' }),
+    App.stat({ label: 'Average', value: Units.format(fs.average), unit, size: 'sm' }),
+    App.stat({ label: 'Fuel cost per km', value: fs.fuelCostPerKm == null ? '—' : fmtMoney(fs.fuelCostPerKm, 3), size: 'sm' }),
+    App.stat({ label: 'Average price', value: fs.totalLitres ? fmtMoney(fs.totalCost / fs.totalLitres) : '—', unit: 'per L', size: 'sm' })));
+
+  const num = (text, cls) => h('td', { class: ['num', cls] }, text);
+  const rows = fills.slice().reverse().map(f => {
+    const s = byEnd.get(f.id);
+    const tags = [
+      !f.fullTank ? App.chip('tag', 'Partial') : null,
+      f.missedPrevious ? App.chip('tag', 'Missed previous') : null,
+    ].filter(Boolean);
+    const extra = [f.station, f.note].filter(Boolean).join(' · ');
+    const when = fmtDate(f.date);
+    return h('tr', { id: 'fuel-row-' + f.id, class: sub === f.id ? 'is-highlight' : null },
+      h('td', null,
+        h('span', { class: 'nowrap' }, when),
+        tags.length ? h('span', { class: 'row-tags' }, tags) : null,
+        extra ? h('span', { class: 'row-sub muted xs' }, extra) : null),
+      num(fmtNum(f.odometer)), num(fmtNum(f.litres, 2)), num(fmtMoney(f.cost)), num(fmtMoney(f.cost / f.litres)),
+      num(s ? fmtNum(s.km) : '—', s ? null : 'muted'),
+      num(s ? Units.format(s) : '—', s ? 'strong' : 'muted'),
+      num(s ? fmtMoney(s.costPerKm, 3) : '—', s ? null : 'muted'),
+      h('td', null, h('div', { class: 'row-actions' },
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: 'fuel-edit-' + f.id },
+          'aria-label': `Edit fill-up on ${when}`, onClick: () => openFuelForm(f) }, 'Edit'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: 'fuel-del-' + f.id },
+          'aria-label': `Delete fill-up on ${when}`, onClick: () => deleteFuel(f) }, 'Delete'))));
+  });
+
+  body.append(h('div', { class: 'table-wrap' },
+    h('table', { class: 'table fuel-table' },
+      h('caption', { class: 'visually-hidden' }, `Fill-ups for ${v.name}, newest first. Efficiency and cost per km are for each full-to-full stretch.`),
+      h('thead', null, h('tr', null,
+        h('th', { scope: 'col' }, 'Date'),
+        h('th', { scope: 'col', class: 'num' }, 'Odometer'),
+        h('th', { scope: 'col', class: 'num' }, 'Litres'),
+        h('th', { scope: 'col', class: 'num' }, 'Cost'),
+        h('th', { scope: 'col', class: 'num' }, `${App.config.currency}/L`),
+        h('th', { scope: 'col', class: 'num' }, 'Km'),
+        h('th', { scope: 'col', class: 'num' }, unit),
+        h('th', { scope: 'col', class: 'num' }, 'Cost/km'),
+        h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+      h('tbody', null, rows))),
+    h('p', { class: 'muted small m-0' },
+      'Km, efficiency and cost per km are worked out from one full tank to the next, counting any partial top-ups in between. ',
+      'The first fill-up, and a fill-up marked "missed previous", have no figure.'));
+
+  if (sub) {
+    const row = document.getElementById('fuel-row-' + sub);
+    if (row) requestAnimationFrame(() => row.scrollIntoView({ block: 'center' }));
+  }
+});
+
+/* =====================================================================
+   VIEWS 4 · 03 TRENDS  efficiency + price per litre, range buttons
+   ===================================================================== */
+const TREND_RANGES = [{ id: '6m', label: '6 months', months: 6 }, { id: '1y', label: '1 year', months: 12 }, { id: 'all', label: 'All', months: null }];
+let trendRange = '1y';
+
+App.registerView('trends', function renderTrends(body) {
+  const v = Store.vehicle();
+  const fs = Model.fuelSummary(Store.data, v.id);
+  const unit = Units.label();
+  const range = TREND_RANGES.find(r => r.id === trendRange) || TREND_RANGES[2];
+  const from = range.months ? Model.addMonths(App.today(), -range.months) : null;
+  const inRange = d => !from || d >= from;
+
+  // Rolling average is computed over the whole history, then cut to the range, so the first
+  // points in a short range still average over the tanks before it.
+  const rolling = Units.key() === 'kml' ? fs.rollingKml : fs.rollingL100;
+  const pts = fs.stretches.map((s, i) => ({ s, avg: rolling[i] })).filter(p => inRange(p.s.date));
+  const prices = fs.pricePerLitreSeries.filter(p => inRange(p.date));
+
+  const rangeGroup = h('div', { class: 'seg', role: 'group', 'aria-label': 'Date range' },
+    TREND_RANGES.map(r => h('button', {
+      type: 'button', class: 'btn btn-sm', 'aria-pressed': String(r.id === range.id), dataset: { focusKey: 'trend-' + r.id },
+      onClick: () => { trendRange = r.id; Store.refresh(); },
+    }, r.label)));
+
+  body.append(h('div', { class: 'split' },
+    h('p', { class: 'lede m-0' }, from ? `Since ${fmtDate(from)}.` : 'The whole logbook.'),
+    rangeGroup));
+
+  if (!fs.stretches.length) {
+    body.append(h('div', { class: 'stack' },
+      App.empty(fs.count
+        ? 'Trends need at least two full-tank fill-ups. Log your next full tank and the first efficiency figure appears here.'
+        : 'No fill-ups yet. Trends need at least two full-tank fill-ups.'),
+      h('div', { class: 'cluster' }, h('button', { type: 'button', class: 'btn btn-primary', onClick: () => openFuelForm() }, '+ Log a fill-up'))));
+  } else {
+    const vals = pts.map(p => Units.value(p.s));
+    if (pts.length) {
+      const km = pts.reduce((a, p) => a + p.s.km, 0), l = pts.reduce((a, p) => a + p.s.litres, 0);
+      const avg = { l100: l / km * 100, kml: km / l };
+      const lowerBetter = Units.key() === 'l100';
+      const best = lowerBetter ? Math.min(...vals) : Math.max(...vals), worst = lowerBetter ? Math.max(...vals) : Math.min(...vals);
+      body.append(h('div', { class: 'grid grid-4 grid-ruled' },
+        App.stat({ label: 'Average in range', value: Units.format(avg), unit, size: 'sm', tone: 'accent' }),
+        App.stat({ label: 'Best tank', value: fmtNum(best, 1), unit, size: 'sm' }),
+        App.stat({ label: 'Worst tank', value: fmtNum(worst, 1), unit, size: 'sm' }),
+        App.stat({ label: 'Stretches', value: fmtNum(pts.length), unit: fmtNum(km) + ' km', size: 'sm' })));
+    }
+    const effChart = Charts.line({
+      title: 'Fuel economy', yLabel: unit, unit,
+      series: [
+        { name: 'Each tank', points: pts.map(p => ({ x: p.s.date, y: Units.value(p.s) })), colour: 'fuel' },
+        { name: '5-tank average', points: pts.map(p => ({ x: p.s.date, y: p.avg })), colour: '--ink', dashed: true },
+      ],
+      emptyText: 'No full-to-full stretches in this range. Try "All".',
+    });
+    Charts.toggleTable(effChart, [['Tank ending', 'Km', 'Litres', unit, '5-tank avg'],
+      ...pts.slice().reverse().map(p => [fmtDate(p.s.date), fmtNum(p.s.km), fmtNum(p.s.litres, 2), fmtNum(Units.value(p.s), 2), fmtNum(p.avg, 2)])]);
+    body.append(effChart);
+  }
+
+  if (fs.count) {
+    const priceChart = Charts.line({
+      title: 'Price per litre', yLabel: `${App.config.currency} per litre`,
+      series: [{ name: 'Pump price', points: prices.map(p => ({ x: p.date, y: p.price })), colour: 'coe' }],
+      yFormat: n => fmtMoney(n, 2), tipFormat: n => fmtMoney(n, 2),
+      emptyText: 'No fill-ups in this range. Try "All".',
+    });
+    Charts.toggleTable(priceChart, [['Date', 'Price per litre'], ...prices.slice().reverse().map(p => [fmtDate(p.date), fmtMoney(p.price, 2)])]);
+    body.append(priceChart);
+  }
+  body.append(h('p', { class: 'muted small m-0' },
+    `Efficiency is in ${unit}${Units.key() === 'l100' ? ' (lower is better)' : ' (higher is better)'}; change the unit in the Garage. `,
+    'The dashed line is a rolling average of the last five tanks. Hover, tap or use the arrow keys on a chart to read each point.'));
+});
+
+/* =====================================================================
+   VIEWS 5 · 01 OVERVIEW  (the cover)
+   ===================================================================== */
+function dueText(item) {
+  const parts = [];
+  if (item.date) parts.push((item.status === 'overdue' ? 'Was due ' : 'Due ') + fmtDate(item.date));
+  if (item.km != null) parts.push((parts.length ? 'or at ' : 'At ') + fmtNum(item.km) + ' km');
+  return parts.join(' ') || 'Check the details';
+}
+
+App.registerView('overview', function renderOverview(body) {
+  const data = Store.data, v = Store.vehicle(), vid = v.id, today = App.today();
+  const settings = data.settings;
+  const unit = Units.label();
+  const fs = Model.fuelSummary(data, vid);
+  const year = Number(today.slice(0, 4));
+  const ys = Model.yearSummary(data, vid, year);
+  const odo = Model.currentOdometer(data, vid);
+  const coe = Model.coeStatus(v.info, today);
+  const due = Model.renewals(data, vid, today);
+  const rate = Model.kmPerDay(data, vid, today);
+  const statusItems = Model.servicesFor(data, vid).map(s => Model.serviceStatus(s, odo, rate, today, settings, v));
+  const visits = Model.groupVisits(statusItems, settings);
+
+  // Standfirst
+  body.append(h('p', { class: 'lede dropcap' }, fs.count
+    ? `${v.name} has ${fmtNum(odo)} km on the clock` +
+      (fs.average ? `, averaging ${Units.format(fs.average)} ${unit} over ${plural(fs.stretches.length, 'full tank')}` : '') + '. ' +
+      (fs.fuelCostPerKm != null ? `Fuel costs ${fmtMoney(fs.fuelCostPerKm, 3)} a kilometre, and ` : '') +
+      `${fmtMoney(ys.total, 0)} has gone on the car so far in ${year}.`
+    : `${v.name} is in the garage with ${fmtNum(odo)} km on the clock. Log the first fill-up and this cover fills with figures: efficiency, cost per kilometre and what is coming due.`));
+
+  // Pull-quote numbers
+  let effCaption;
+  if (fs.deltaPct != null && fs.stretches.length > 1) {
+    // Percentage in the unit on show (Model's deltaPct is in L/100 km terms).
+    const avgV = Units.value(fs.average);
+    const pct = Math.round(Math.abs(Units.value(fs.latest) - avgV) / avgV * 100);
+    effCaption = pct < 1
+      ? h('span', null, 'Right on your average of ', Units.format(fs.average), ' ', unit)
+      : h('span', null, h('em', { class: ['delta', fs.better ? 'better' : 'worse'] }, `${pct}% ${fs.better ? 'better' : 'worse'}`),
+        ` than usual (average ${Units.format(fs.average)})`);
+  } else {
+    effCaption = fs.latest ? 'Your first full-to-full stretch.' : 'Needs two full-tank fill-ups.';
+  }
+  body.append(h('div', { class: 'grid grid-3 grid-ruled' },
+    App.stat({ label: 'Latest efficiency', value: Units.format(fs.latest), unit, caption: effCaption, tone: 'accent' }),
+    App.stat({ label: 'Fuel cost per km', value: fs.fuelCostPerKm == null ? '—' : fmtMoney(fs.fuelCostPerKm, 3),
+      caption: ys.costPerKm != null ? `All-in running cost in ${year}: ${fmtMoney(ys.costPerKm, 2)} per km` : 'Fuel only, over full-to-full stretches.' }),
+    App.stat({ label: `Spent in ${year}`, value: fmtMoney(ys.total, 0),
+      caption: ys.prevYearTotal != null ? `${fmtMoney(ys.prevYearTotal, 0)} in all of ${year - 1}` : 'Fuel, servicing and paperwork, year to date.' })));
+
+  // COE countdown strip
+  if (coe) {
+    body.append(h('div', { class: 'strip' },
+      h('p', { class: 'strip-title' }, coe.daysLeft < 0 ? 'COE: expired' : `COE: ${coe.label} left`),
+      Charts.progress(coe.usedPct / 100, 'COE term used', {
+        status: coe.status === 'ok' ? 'accent' : coe.status,
+        valueText: `${Math.round(coe.usedPct)}% · ${coe.daysLeft < 0 ? 'expired' : 'expires'} ${fmtDate(coe.expiryDate)}`,
+      }),
+      h('button', { type: 'button', class: 'btn btn-link', onClick: () => App.go('ownership') }, 'COE details')));
+  }
+
+  // Coming up
+  const worst = due.some(d => d.status === 'overdue') ? 'overdue' : 'soon';
+  const visit = visits.find(g => g.items.length > 1 && g.date);
+  const comingUp = h('div', { class: 'card card-accent' },
+    h('div', { class: 'card-head' },
+      h('h3', { class: 'card-title' }, 'Coming up'),
+      due.length ? App.chip(worst, plural(due.length, 'item')) : App.chip('ok', 'All clear')),
+    due.length
+      ? h('ul', { class: 'list-ruled' }, due.map(item => h('li', { class: 'split' },
+        h('span', null,
+          h('button', { type: 'button', class: 'btn btn-link coming-link', onClick: () => App.go(item.tab, item.id) }, item.label),
+          h('br'), h('span', { class: 'muted small' }, dueText(item))),
+        App.chip(item.status))))
+      : h('p', { class: 'muted m-0' }, `Nothing due in the next ${plural(settings.warnDays, 'day')} or ${fmtNum(settings.warnKm)} km.`),
+    visit ? h('p', { class: 'notice small' },
+      h('strong', null, visit.date < today ? 'Next garage visit, as soon as you can: ' : `Next garage visit around ${fmtDate(visit.date)}: `),
+      visit.items.map(i => i.name).join(', '), '. Doing them together saves a trip.') : null,
+    coe ? null : h('p', { class: 'muted small m-0' }, 'Add COE, road tax and insurance details in ',
+      h('button', { type: 'button', class: 'btn btn-link', onClick: () => App.go('ownership') }, 'Ownership'), ' to see them here.'));
+
+  // Efficiency sparkline + last three fill-ups
+  const recentStretches = fs.stretches.slice(-12);
+  const trendCard = h('div', { class: 'card' },
+    h('div', { class: 'card-head' },
+      h('h3', { class: 'card-title' }, 'Economy, last 12 tanks'),
+      h('button', { type: 'button', class: 'btn btn-link', onClick: () => App.go('trends') }, 'Trends')),
+    h('div', { class: 'spark-wrap' },
+      Charts.sparkline(recentStretches.map(s => Units.value(s)), { width: 240, height: 48, colour: 'fuel', label: `Efficiency in ${unit}, last ${recentStretches.length} tanks` }),
+      h('p', { class: 'muted small m-0' }, fs.average ? `Average ${Units.format(fs.average)} ${unit}` : 'Needs two full tanks.')));
+
+  const recent = h('div', { class: 'stack-sm stack' },
+    h('div', { class: 'split' },
+      h('h3', { class: 'mb-0' }, 'Last three fill-ups'),
+      h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'ov-fuel-add' }, onClick: () => openFuelForm() }, '+ Log a fill-up')),
+    fs.recent.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+        h('caption', { class: 'visually-hidden' }, 'The three most recent fill-ups'),
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col', class: 'num' }, 'Litres'),
+          h('th', { scope: 'col', class: 'num' }, 'Cost'), h('th', { scope: 'col', class: 'num' }, unit))),
+        h('tbody', null, fs.recent.map(f => {
+          const s = fs.stretches.find(x => x.endId === f.id);
+          return h('tr', null,
+            h('td', null, h('button', { type: 'button', class: 'btn btn-link', 'aria-label': `Open fill-up on ${fmtDate(f.date)} in the fuel log`,
+              onClick: () => App.go('fuel', f.id) }, fmtDate(f.date))),
+            h('td', { class: 'num' }, fmtNum(f.litres, 2)), h('td', { class: 'num' }, fmtMoney(f.cost)),
+            h('td', { class: 'num' }, s ? Units.format(s) : '—'));
+        }))))
+      : App.empty('No fill-ups yet.'));
+
+  body.append(h('div', { class: 'grid grid-2' }, comingUp, h('div', { class: 'stack' }, trendCard, recent)));
+});
+
+/* =====================================================================
+   VIEWS 6 · 07 GARAGE  vehicles, settings, backup
+   ===================================================================== */
+function vehicleFormEl(v) {
+  const isNew = !v;
+  return h('form', null,
+    field({ label: 'Name', name: 'name', value: v ? v.name : '', required: true, attrs: { maxlength: 60, autocomplete: 'off' },
+      hint: 'What you call it, e.g. "Corolla" or "SMX 1234 A".' }),
+    h('div', { class: 'form-grid' },
+      field({ label: 'Engine', name: 'engine', type: 'select', value: v ? v.engine : 'petrol',
+        options: Model.ENGINES.map(e => ({ value: e, label: ENGINE_LABELS[e] })) }),
+      field({ label: 'Timing drive', name: 'timingDrive', type: 'select', value: v ? v.timingDrive : 'unknown',
+        options: Model.TIMING_DRIVES.map(e => ({ value: e, label: DRIVE_LABELS[e] })),
+        hint: 'Belt engines get a timing-belt reminder. The owner\'s manual says which.' })),
+    field({ label: 'Mostly short trips / heavy traffic?', name: 'severe', type: 'checkbox', value: v ? v.usage === 'severe' : true,
+      hint: 'Typical Singapore driving. Uses the shorter "severe use" service intervals.' }),
+    h('div', { class: 'form-grid' },
+      field({ label: isNew ? 'Odometer today' : 'Starting odometer', name: 'startOdometer', type: 'number', value: v ? v.startOdometer : '',
+        required: true, suffix: 'km', attrs: { min: 0 }, hint: 'The reading when this logbook starts.' }),
+      field({ label: 'Purchase date', name: 'purchaseDate', type: 'date', value: v ? (v.purchaseDate || '') : App.today(),
+        attrs: { max: App.today() }, hint: 'Service reminders count from here until you log them.' }),
+      field({ label: 'Purchase price', name: 'purchasePrice', type: 'number', value: v && v.purchasePrice != null ? v.purchasePrice : '',
+        suffix: App.config.currency, attrs: { min: 0 }, hint: 'Optional. Used for COE depreciation.' })));
+}
+
+function validateVehicle(d, v) {
+  const errs = {};
+  if (!d.name) errs.name = 'Give the car a name.';
+  if (d.startOdometer == null || d.startOdometer < 0) errs.startOdometer = 'Enter the odometer reading in km (0 or more).';
+  if (d.purchaseDate && d.purchaseDate > App.today()) errs.purchaseDate = 'The purchase date can\'t be in the future.';
+  if (d.purchasePrice != null && d.purchasePrice < 0) errs.purchasePrice = 'The price can\'t be negative.';
+  if (v && d.startOdometer != null) {
+    const first = Model.fuelFor(Store.data, v.id).concat(Model.serviceLogFor(Store.data, v.id))
+      .reduce((m, r) => Math.min(m, r.odometer), Infinity);
+    if (d.startOdometer > first) errs.startOdometer = `Must be no more than the lowest logged reading, ${fmtNum(first)} km.`;
+  }
+  return errs;
+}
+
+/** After an engine / timing-drive change: add default items that now apply, drop untouched defaults that don't. */
+function reconcileDefaults(services, vehicle) {
+  const fresh = Model.defaultServicesFor(vehicle, App.today());
+  const freshIds = new Set(fresh.map(f => f.templateId));
+  const out = services.filter(s => !(s.source === 'default' && s.templateId && !freshIds.has(s.templateId)));
+  for (const f of fresh) {
+    const ex = out.find(s => s.templateId === f.templateId);
+    if (!ex) { out.push(f); continue; }
+    const tpl = Model.DEFAULT_SCHEDULE.find(t => t.templateId === f.templateId);
+    if (tpl && tpl.beltOnly && ex.source === 'default') { ex.enabled = f.enabled; ex.note = f.note; }
+  }
+  return out;
+}
+
+async function openVehicleForm(v) {
+  const res = await App.openForm(v ? `Edit ${v.name}` : 'Add a vehicle', vehicleFormEl(v), {
+    kicker: 'Garage', submitLabel: v ? 'Save changes' : 'Add vehicle', validate: d => validateVehicle(d, v),
+  });
+  if (res.action !== 'submit') return;
+  const d = res.data;
+  const fields = {
+    name: d.name, engine: d.engine, timingDrive: d.timingDrive, usage: d.severe ? 'severe' : 'normal',
+    startOdometer: d.startOdometer, purchaseDate: d.purchaseDate || null, purchasePrice: d.purchasePrice,
+  };
+  if (!v) {
+    const first = !Store.hasVehicle();
+    const { vehicle, services } = Model.newVehicle(fields, App.today());
+    Store.update(data => {
+      data.vehicles.push(vehicle);
+      data.services.push(...services);
+      data.settings.activeVehicleId = vehicle.id;
+    }, { undo: `${vehicle.name} added, with ${plural(services.length, 'service reminder')}.`, focus: 'veh-add' });
+    if (first) App.go('overview');
+    return;
+  }
+  const ok = Store.update(data => {
+    const veh = data.vehicles.find(x => x.id === v.id);
+    if (!veh) return false;
+    const old = Object.assign({}, veh);
+    Object.assign(veh, fields);
+    let mine = data.services.filter(s => s.vehicleId === veh.id);
+    const rest = data.services.filter(s => s.vehicleId !== veh.id);
+    if (old.startOdometer !== veh.startOdometer || old.purchaseDate !== veh.purchaseDate) {
+      // Items never logged count from the start of the logbook, so move them with it.
+      mine = mine.map(s => (s.lastDoneEstimated
+        ? Object.assign({}, s, { lastDoneKm: veh.startOdometer, lastDoneDate: veh.purchaseDate || s.lastDoneDate }) : s));
+    }
+    if (old.engine !== veh.engine || old.timingDrive !== veh.timingDrive) mine = reconcileDefaults(mine, veh);
+    if (old.usage !== veh.usage) mine = Model.applyDefaultIntervals(mine, veh);
+    data.services = rest.concat(mine);
+    return true;
+  }, { undo: `${d.name} updated.` });
+  if (ok === false) App.toast('That vehicle was deleted in another tab.');
+}
+
+async function deleteVehicle(v) {
+  const data = Store.data;
+  const n = k => data[k].filter(r => r.vehicleId === v.id).length;
+  const parts = [plural(n('fuel'), 'fill-up'), plural(n('serviceLog'), 'service visit'), plural(n('expenses'), 'cost record')];
+  const ok = await App.confirm(`${v.name} will be removed with its ${parts.join(', ')} and service schedule. You can undo this straight after.`,
+    { title: `Delete ${v.name}?`, okLabel: 'Delete vehicle', danger: true });
+  if (!ok) return;
+  Store.update(d => {
+    d.vehicles = d.vehicles.filter(x => x.id !== v.id);
+    for (const k of ['fuel', 'services', 'serviceLog', 'expenses']) d[k] = d[k].filter(r => r.vehicleId !== v.id);
+  }, { undo: `${v.name} deleted.`, focus: 'veh-add' });
+}
+
+function exportBackup() {
+  const data = Store.data;
+  const payload = Object.assign({ app: 'The Logbook', version: data.version, exportedAt: new Date().toISOString() }, data);
+  downloadFile(`vehicle-logbook-${App.today()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+  App.toast('Backup downloaded.');
+}
+
+let importError = '';
+function looksLikeBackup(raw) {
+  return raw !== null && typeof raw === 'object' && !Array.isArray(raw) && Array.isArray(raw.vehicles) &&
+    ['fuel', 'services', 'serviceLog', 'expenses'].every(k => raw[k] === undefined || Array.isArray(raw[k]));
+}
+async function importBackup(file) {
+  importError = '';
+  let raw;
+  try { raw = JSON.parse(await file.text()); }
+  catch (e) { raw = undefined; }
+  if (!looksLikeBackup(raw)) {
+    importError = `"${file.name}" isn't a Logbook backup, so nothing was changed. Choose a vehicle-logbook-….json file exported from this Garage.`;
+    Store.refresh('backup-import');
+    return;
+  }
+  const { data } = Model.normalize(raw);
+  const when = typeof raw.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(raw.exportedAt) ? ` from ${fmtDate(raw.exportedAt.slice(0, 10))}` : '';
+  const holds = [plural(data.vehicles.length, 'vehicle'), plural(data.fuel.length, 'fill-up'),
+    plural(data.serviceLog.length, 'service visit'), plural(data.expenses.length, 'cost record')].join(', ');
+  const ok = await App.confirm(`Replace your data with this backup${when}? It holds ${holds}. Everything in the logbook now will be replaced; you can undo straight after.`,
+    { title: 'Replace your data?', okLabel: 'Replace my data', danger: true });
+  if (!ok) { Store.refresh('backup-import'); return; }
+  Store.replace(data, { undo: `Backup imported: ${holds}.`, focus: 'backup-import' });
+}
+
+App.registerView('garage', function renderGarage(body) {
+  const data = Store.data, active = Store.vehicleId(), s = data.settings;
+
+  if (!Store.hasVehicle()) firstRunPrompt(body, 'garage');
+
+  // Vehicles
+  if (Store.hasVehicle()) {
+    body.append(h('div', { class: 'stack' },
+      h('div', { class: 'split' },
+        h('h3', { class: 'mb-0' }, 'Your vehicles'),
+        h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'veh-add' }, onClick: () => openVehicleForm() }, '+ Add vehicle')),
+      h('div', { class: 'grid grid-auto' }, data.vehicles.map(v => {
+        const isActive = v.id === active;
+        const fills = data.fuel.filter(r => r.vehicleId === v.id).length;
+        return h('article', { class: ['card', isActive && 'card-accent'], 'aria-label': v.name },
+          h('div', { class: 'card-head' }, h('h4', { class: 'card-title' }, v.name), isActive ? App.chip('tag', 'On the cover') : null),
+          h('dl', { class: 'facts' },
+            h('dt', null, 'Engine'), h('dd', null, ENGINE_LABELS[v.engine] + (v.engine === 'ev' ? '' : ' · ' + DRIVE_LABELS[v.timingDrive].toLowerCase())),
+            h('dt', null, 'Driving'), h('dd', null, v.usage === 'severe' ? 'Short trips, heavy traffic' : 'Normal'),
+            h('dt', null, 'Logbook from'), h('dd', null, `${fmtNum(v.startOdometer)} km` + (v.purchaseDate ? `, ${fmtDate(v.purchaseDate)}` : '')),
+            h('dt', null, 'Price'), h('dd', null, v.purchasePrice != null ? fmtMoney(v.purchasePrice, 0) : '—'),
+            h('dt', null, 'Fill-ups'), h('dd', null, fmtNum(fills))),
+          h('div', { class: 'cluster' },
+            isActive ? null : h('button', { type: 'button', class: 'btn btn-sm', onClick: () => Store.setActiveVehicle(v.id) }, 'Show on cover'),
+            h('button', { type: 'button', class: 'btn btn-sm btn-ghost', dataset: { focusKey: 'veh-edit-' + v.id }, 'aria-label': `Edit ${v.name}`, onClick: () => openVehicleForm(v) }, 'Edit'),
+            h('button', { type: 'button', class: 'btn btn-sm btn-ghost', 'aria-label': `Delete ${v.name}`, onClick: () => deleteVehicle(v) }, 'Delete')));
+      }))));
+  }
+
+  // Settings
+  const settingsForm = h('form', { class: 'form', 'aria-label': 'Settings', noValidate: true },
+    h('div', { class: 'form-grid' },
+      field({ label: 'Currency symbol', name: 'currency', value: s.currency, required: true, attrs: { maxlength: 5 }, hint: 'Display only; amounts are not converted.' }),
+      field({ label: 'Efficiency unit', name: 'efficiencyUnit', type: 'select', value: s.efficiencyUnit,
+        options: [{ value: 'l100', label: 'L/100 km (lower is better)' }, { value: 'kml', label: 'km/L (higher is better)' }] }),
+      field({ label: 'Warn this many days ahead', name: 'warnDays', type: 'number', value: s.warnDays, required: true, suffix: 'days', attrs: { min: 0, step: 1 } }),
+      field({ label: 'Warn this many km ahead', name: 'warnKm', type: 'number', value: s.warnKm, required: true, suffix: 'km', attrs: { min: 0, step: 1 } })),
+    h('div', { class: 'cluster' }, h('button', { type: 'submit', class: 'btn btn-primary', dataset: { focusKey: 'settings-save' } }, 'Save settings')));
+  settingsForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const d = App.validateForm(settingsForm, x => ({
+      currency: x.currency ? '' : 'Enter a currency symbol, e.g. S$.',
+      warnDays: x.warnDays != null && (x.warnDays < 0 || x.warnDays > 365) ? 'Use 0 to 365 days.' : '',
+      warnKm: x.warnKm != null && (x.warnKm < 0 || x.warnKm > 20000) ? 'Use 0 to 20,000 km.' : '',
+    }));
+    if (!d) return;
+    Store.update(dd => { Object.assign(dd.settings, { currency: d.currency, efficiencyUnit: d.efficiencyUnit, warnDays: Math.round(d.warnDays), warnKm: d.warnKm }); },
+      { undo: 'Settings saved.', focus: 'settings-save' });
+  });
+
+  // Backup
+  const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true',
+    onChange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); } });
+  const counts = [plural(data.vehicles.length, 'vehicle'), plural(data.fuel.length, 'fill-up'), plural(data.serviceLog.length, 'service visit'), plural(data.expenses.length, 'cost record')];
+  const backup = h('div', { class: 'card stack' },
+    h('h3', { class: 'card-title' }, 'Backup'),
+    h('p', { class: 'm-0' }, 'Your logbook lives only in this browser. Export a copy now and then, or to move it to another device. ',
+      h('span', { class: 'muted' }, `It holds ${counts.join(', ')}.`)),
+    importError ? h('p', { class: 'notice overdue', role: 'alert' }, importError) : null,
+    h('div', { class: 'cluster' },
+      h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'backup-export' }, onClick: exportBackup }, 'Export backup'),
+      h('button', { type: 'button', class: 'btn', dataset: { focusKey: 'backup-import' }, onClick: () => fileInput.click() }, 'Import backup…'),
+      fileInput,
+      Store.hasVehicle() && data.fuel.some(f => f.vehicleId === active)
+        ? h('button', { type: 'button', class: 'btn btn-ghost', onClick: exportFuelCsv }, 'Fuel log as CSV') : null),
+    h('p', { class: 'muted small m-0' }, 'Importing replaces everything here, after asking. Theme is set with the button in the masthead.'));
+
+  body.append(h('div', { class: 'grid grid-2' },
+    h('div', { class: 'card stack' }, h('h3', { class: 'card-title' }, 'Settings'), settingsForm),
+    backup));
+}, { needsVehicle: false });
+
+/* =====================================================================
+   VIEWS 7 · START  load data, wire masthead picker
+   ===================================================================== */
+Store.load();
+App.config.currency = Store.settings.currency;
+App.setVehicles(Store.vehicles().map(v => ({ id: v.id, name: v.name })), Store.vehicleId());
+App.onVehicleChange(id => Store.setActiveVehicle(id));
 </script>
 </body>
 </html>

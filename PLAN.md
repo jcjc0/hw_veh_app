@@ -2,7 +2,7 @@
 
 A personal web app for tracking what a car costs to run in **Singapore**: fuel fill-ups, servicing, COE, road tax and insurance. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It looks like a motoring magazine, with section tabs down the side.
 
-**Status:** plan only, nothing built yet.
+**Status:** shell, Model, Store, Overview, Fuel, Trends and Garage built. Service, Ownership and Year in Review in progress.
 
 ## Technology
 
@@ -80,18 +80,19 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
 
 ## Features
 
-1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance and inspection dates that are due soon or overdue (amber / red), each linking to its entry. Below that, a small efficiency trend chart and the last 3 fill-ups.
+1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance and inspection dates that are due soon or overdue (amber / red), each linking to its entry. Below that, a small efficiency trend chart and the last 3 fill-ups. The efficiency delta ("4% better than usual") is worked out in the unit on show.
 2. **Fuel log.** A form with date (defaults to today), odometer, litres, total cost, full tank (on by default), missed previous, and optional station and note. The price per litre is worked out and shown as you type. The table lists entries newest first, showing efficiency and cost per km for each full-to-full stretch. You can edit and delete entries, and deleting can be undone.
-3. **Fuel trends.** An SVG line chart of efficiency over time with the rolling average, plus a second chart of price per litre. Range buttons: 6 months, 1 year, all. Hovering or focusing a point shows its date and value.
+3. **Fuel trends.** An SVG line chart of efficiency over time with the rolling average, plus a second chart of price per litre. Range buttons: 6 months, 1 year (default), all. The rolling average is worked out over the whole history and then cut to the range. Needs at least two full fills; until then it shows an empty state. Hovering or focusing a point shows its date and value.
 4. **Service schedule and log.**
    - The schedule is a list of items, each with an interval in km and/or months, its last-done date and km, and its next-due status chip. A new vehicle starts with the **default maintenance schedule** (see that section). Each item shows a small source tag: "Default" for the general guideline or "Manual" once you have entered your owner's manual figure. You can switch items off and add your own.
    - "Log service" records the date, odometer, cost, garage and which schedule items were done, all in one visit, and moves those items forward.
    - The service history lists every logged service, newest first.
 5. **Ownership (car info, COE, road tax, insurance, other costs).** See "Ownership: COE, road tax, insurance and car info" below. It has a car-info card, a COE panel, a road tax panel, an insurance panel, and a list of other costs (parking season, ERP top-ups, car wash, accessories) entered with type, date and amount.
 6. **Yearly summary.** A year picker. A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km. Shows the change against the previous year where there is one.
-7. **Vehicles and settings.** Add, edit or remove a vehicle. Choose the currency symbol, efficiency unit and warning thresholds. **Backup:** export downloads `vehicle-logbook-YYYY-MM-DD.json`. Import checks the file, asks before replacing your data, and can be undone. A CSV export of the fuel log is optional.
+7. **Vehicles and settings.** Add, edit or remove a vehicle (removing asks first, takes its records with it, and can be undone). Editing the engine or timing drive adds default schedule items that now apply and drops untouched defaults that no longer do; changing "short trips / heavy traffic" switches default items between the normal and severe intervals (manual and custom items are kept); changing the start odometer or purchase date moves items not yet logged with it. Choose the currency symbol, efficiency unit and warning thresholds. **Backup:** export downloads `vehicle-logbook-YYYY-MM-DD.json`. Import checks the file, asks before replacing your data, and can be undone. A CSV export of the fuel log (active vehicle, with both L/100 km and km/L per stretch) is on the Fuel tab and in the Garage.
 8. **Two-tab sync.** The `storage` event reloads the data and redraws, so two open tabs don't overwrite each other.
-9. **Input checks.** Numbers must be positive. An odometer reading has to fit between the readings before and after it in date order. Clear inline messages explain what is wrong, and nothing is saved until the form is valid.
+9. **Input checks.** Numbers must be positive. An odometer reading has to fit between the readings before and after it in date order. Fill-up and purchase dates can't be in the future, and a vehicle's starting odometer can't be above its lowest logged reading. Clear inline messages explain what is wrong, and nothing is saved until the form is valid.
+10. **First run.** Until a vehicle exists, every tab shows a short "Every logbook starts with a car" page that links to the Garage. Adding the first car opens the Overview.
 
 ## Default maintenance schedule
 
