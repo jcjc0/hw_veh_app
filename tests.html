@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running…</title>
+<style>
+  :root { --paper: #F6F2EA; --ink: #1C1A17; --red: #B3261E; --green: #2E6B34; --muted: #6B655C; }
+  body { margin: 0; padding: 24px 16px; background: var(--paper); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { font-family: Georgia, "Times New Roman", serif; margin: 0 0 4px; }
+  #source { color: var(--muted); margin: 0 0 12px; }
+  #summary { font-weight: 700; font-size: 18px; margin: 0 0 16px; }
+  #summary.pass { color: var(--green); } #summary.fail { color: var(--red); }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 18px 0 4px; color: var(--muted); }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 2px 0; }
+  li.ok::before { content: "✓ "; color: var(--green); }
+  li.bad { color: var(--red); } li.bad::before { content: "✗ "; }
+  li .err { display: block; margin-left: 1.4em; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>The Logbook: model tests</h1>
+<p id="source">Loading model…</p>
+<p id="summary">Running…</p>
+<div id="results"></div>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- tiny test runner ---------------- */
+  const results = [];
+  let suite = '';
+  function describe(name, fn) {
+    const prev = suite; suite = name;
+    try { fn(); } catch (e) { results.push({ suite: name, name: '(suite crashed)', ok: false, err: e }); }
+    suite = prev;
+  }
+  function it(name, fn) {
+    try { fn(); results.push({ suite, name, ok: true }); }
+    catch (e) { results.push({ suite, name, ok: false, err: e }); }
+  }
+  function deepEqual(a, b) {
+    if (a === b) return true;
+    if (typeof a === 'number' && typeof b === 'number' && isNaN(a) && isNaN(b)) return true;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+  }
+  const show = v => { try { return JSON.stringify(v); } catch (e) { return String(v); } };
+  function assertEqual(actual, expected, msg) {
+    if (!deepEqual(actual, expected)) throw new Error((msg ? msg + ': ' : '') + 'expected ' + show(expected) + ', got ' + show(actual));
+  }
+  function assertClose(actual, expected, tol, msg) {
+    const t = tol === undefined ? 1e-6 : tol;
+    if (typeof actual !== 'number' || !(Math.abs(actual - expected) <= t)) {
+      throw new Error((msg ? msg + ': ' : '') + 'expected ≈' + expected + ' (±' + t + '), got ' + show(actual));
+    }
+  }
+  function assertTrue(v, msg) { if (!v) throw new Error(msg || 'expected truthy, got ' + show(v)); }
+
+  function render(source) {
+    document.getElementById('source').textContent = 'Model loaded from ' + source + '.';
+    const failed = results.filter(r => !r.ok).length;
+    const passed = results.length - failed;
+    const sum = document.getElementById('summary');
+    sum.textContent = passed + ' passed, ' + failed + ' failed';
+    sum.className = failed ? 'fail' : 'pass';
+    document.title = failed ? 'FAIL ' + failed : 'PASS';
+    const root = document.getElementById('results');
+    let ul = null, cur = null;
+    results.forEach(r => {
+      if (r.suite !== cur) {
+        cur = r.suite;
+        const h = document.createElement('h2'); h.textContent = cur; root.appendChild(h);
+        ul = document.createElement('ul'); root.appendChild(ul);
+      }
+      const li = document.createElement('li');
+      li.className = r.ok ? 'ok' : 'bad';
+      li.textContent = r.name;
+      if (!r.ok) {
+        const e = document.createElement('span'); e.className = 'err';
+        e.textContent = (r.err && r.err.message) || String(r.err);
+        li.appendChild(e);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------------- load the model ---------------- */
+  async function loadSource() {
+    try {
+      const r = await fetch('index.html', { cache: 'no-store' });
+      if (r.ok) {
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const el = doc.querySelector('script#model');
+        if (el && el.textContent.trim()) return { src: el.textContent, from: 'index.html <script id="model">' };
+      }
+    } catch (e) { /* fall through */ }
+    const r = await fetch('model.js', { cache: 'no-store' });
+    if (!r.ok) throw new Error('could not fetch model.js (' + r.status + ')');
+    return { src: await r.text(), from: 'model.js' };
+  }
+
+  loadSource().then(({ src, from }) => {
+    let M;
+    try { M = new Function(src + '\n;return Model;')(); }
+    catch (e) { results.push({ suite: 'Load', name: 'evaluate model', ok: false, err: e }); render(from); return; }
+    runTests(M);
+    render(from);
+  }).catch(e => {
+    results.push({ suite: 'Load', name: 'fetch model', ok: false, err: e });
+    render('nowhere');
+  });
+
+  /* ---------------- the tests ---------------- */
+  function runTests(M) {
+    const T = '2026-12-10';
+
+    describe('Exports', () => {
+      it('has every documented member', () => {
+        ['DEFAULT_SETTINGS', 'DEFAULT_SCHEDULE', 'SG_RULES', 'EXPENSE_TYPES', 'COE_CATEGORIES', 'emptyData', 'normalize',
+          'newId', 'newVehicle', 'defaultServicesFor', 'todayStr', 'addMonths', 'addDays', 'daysBetween', 'monthsBetween',
+          'currentOdometer', 'efficiencyStretches', 'rollingAverage', 'fuelSummary', 'kmPerDay', 'validateFuel',
+          'serviceStatus', 'applyServiceLog', 'groupVisits', 'carAge', 'coeStatus', 'coeRenewalCost', 'coeRenewalNotes',
+          'coeRebate', 'parfRebate', 'paperValue', 'paperValueSeries', 'coeDepreciationPerYear', 'roadTaxSurchargePct',
+          'roadTaxEstimate', 'roadTaxLateFee', 'coeLateFee', 'inspectionDue', 'insuranceGaps', 'renewals', 'yearSummary',
+          'yearsWithData'].forEach(k => assertTrue(k in M, 'missing ' + k));
+      });
+      it('DEFAULT_SETTINGS', () => {
+        assertEqual([M.DEFAULT_SETTINGS.currency, M.DEFAULT_SETTINGS.efficiencyUnit, M.DEFAULT_SETTINGS.warnDays, M.DEFAULT_SETTINGS.warnKm], ['S$', 'l100', 30, 1000]);
+      });
+      it('DEFAULT_SCHEDULE has the 15 PLAN rows and no LTA inspection row', () => {
+        assertEqual(M.DEFAULT_SCHEDULE.length, 15);
+        assertTrue(!M.DEFAULT_SCHEDULE.some(r => /inspection/i.test(r.name)));
+        const oil = M.DEFAULT_SCHEDULE.find(r => r.templateId === 'oil');
+        assertEqual([oil.normal, oil.severe], [{ km: 10000, months: 12 }, { km: 5000, months: 6 }]);
+        assertEqual(M.DEFAULT_SCHEDULE.find(r => r.templateId === 'timing-belt').beltOnly, true);
+        assertEqual(M.DEFAULT_SCHEDULE.find(r => r.templateId === 'brakes').expectedLifeKm, 60000);
+        assertEqual(M.DEFAULT_SCHEDULE.find(r => r.templateId === 'battery').expectedLifeMonths, 36);
+      });
+      it('newId gives unique ids', () => {
+        const s = new Set(); for (let i = 0; i < 500; i++) s.add(M.newId());
+        assertEqual(s.size, 500);
+      });
+    });
+
+    describe('Dates', () => {
+      it('addMonths clamps to month end', () => {
+        assertEqual(M.addMonths('2026-01-31', 1), '2026-02-28');
+        assertEqual(M.addMonths('2024-01-31', 1), '2024-02-29');
+        assertEqual(M.addMonths('2026-03-31', -1), '2026-02-28');
+        assertEqual(M.addMonths('2026-08-31', 1), '2026-09-30');
+      });
+      it('addMonths crosses years both ways', () => {
+        assertEqual(M.addMonths('2026-12-15', 1), '2027-01-15');
+        assertEqual(M.addMonths('2026-01-15', -1), '2025-12-15');
+        assertEqual(M.addMonths('2026-05-10', 120), '2036-05-10');
+        assertEqual(M.addMonths('bad', 1), null);
+      });
+      it('addDays', () => {
+        assertEqual(M.addDays('2026-12-31', 1), '2027-01-01');
+        assertEqual(M.addDays('2024-03-01', -1), '2024-02-29');
+        assertEqual(M.addDays('2026-06-01', 100), '2026-09-09');
+      });
+      it('daysBetween incl. leap years', () => {
+        assertEqual(M.daysBetween('2026-01-01', '2027-01-01'), 365);
+        assertEqual(M.daysBetween('2024-01-01', '2025-01-01'), 366);
+        assertEqual(M.daysBetween('2026-12-10', '2026-12-01'), -9);
+      });
+      it('monthsBetween', () => {
+        assertEqual(M.monthsBetween('2026-01-31', '2026-02-28'), 1);
+        assertEqual(M.monthsBetween('2026-01-31', '2026-02-27'), 0);
+        assertEqual(M.monthsBetween('2020-03-15', '2030-03-15'), 120);
+        assertEqual(M.monthsBetween('2026-05-10', '2026-01-10'), -4);
+        assertEqual(M.monthsBetween('2026-12-10', '2032-09-30'), 69);
+      });
+      it('todayStr uses local date parts', () => {
+        assertEqual(M.todayStr(new Date(2026, 11, 10, 23, 59)), '2026-12-10');
+        assertEqual(M.todayStr(new Date(2026, 0, 1, 0, 1)), '2026-01-01');
+      });
+      it('isDate rejects impossible dates', () => {
+        assertEqual(M.isDate('2026-02-30'), false);
+        assertEqual(M.isDate('2026-2-3'), false);
+        assertEqual(M.isDate('2024-02-29'), true);
+      });
+      it('formatDate / formatNum', () => {
+        assertEqual(M.formatDate('2026-12-10'), '10 Dec 2026');
+        assertEqual(M.formatNum(12345.678, 1), '12,345.7');
+        assertEqual(M.formatNum(1000000), '1,000,000');
+      });
+    });
+
+    /* fuel fixture */
+    const fuelRecs = () => [
+      { id: 'f3', vehicleId: 'v1', date: '2026-01-20', odometer: 10600, litres: 30, cost: 75, fullTank: true },
+      { id: 'f1', vehicleId: 'v1', date: '2026-01-01', odometer: 10000, litres: 40, cost: 100, fullTank: true },
+      { id: 'f2', vehicleId: 'v1', date: '2026-01-10', odometer: 10300, litres: 10, cost: 25, fullTank: false },
+      { id: 'f4', vehicleId: 'v1', date: '2026-02-01', odometer: 11100, litres: 35, cost: 90, fullTank: true, missedPrevious: true },
+      { id: 'f5', vehicleId: 'v1', date: '2026-02-10', odometer: 11600, litres: 40, cost: 100, fullTank: true },
+    ];
+    const fuelData = () => M.normalize({
+      vehicles: [{ id: 'v1', name: 'Car', startOdometer: 9000 }],
+      fuel: fuelRecs(),
+      serviceLog: [],
+    }).data;
+
+    describe('Fuel efficiency', () => {
+      const st = M.efficiencyStretches(fuelRecs());
+      it('first full fill is the baseline; missed-previous stretch skipped', () => {
+        assertEqual(st.length, 2);
+        assertEqual(st.map(s => s.endId), ['f3', 'f5']);
+      });
+      it('partial top-ups are added into the next full stretch', () => {
+        assertEqual([st[0].km, st[0].litres, st[0].cost, st[0].startId, st[0].startDate], [600, 40, 100, 'f1', '2026-01-01']);
+        assertClose(st[0].l100, 40 / 600 * 100);
+        assertClose(st[0].kml, 15);
+        assertClose(st[0].costPerKm, 100 / 600);
+      });
+      it('stretch after a missed fill starts at the missed fill', () => {
+        assertEqual([st[1].startId, st[1].km, st[1].litres], ['f4', 500, 40]);
+        assertClose(st[1].l100, 8);
+        assertClose(st[1].kml, 12.5);
+      });
+      it('missedPrevious on a partial fill breaks the following stretch', () => {
+        const s = M.efficiencyStretches([
+          { id: 'a', date: '2026-01-01', odometer: 1000, litres: 40, cost: 1, fullTank: true },
+          { id: 'b', date: '2026-01-05', odometer: 1200, litres: 10, cost: 1, fullTank: false, missedPrevious: true },
+          { id: 'c', date: '2026-01-10', odometer: 1500, litres: 30, cost: 1, fullTank: true },
+          { id: 'd', date: '2026-01-20', odometer: 2000, litres: 35, cost: 1, fullTank: true },
+        ]);
+        assertEqual(s.map(x => x.endId), ['d']);
+        assertEqual(s[0].litres, 35);
+      });
+      it('partial fills before the first full fill are ignored', () => {
+        const s = M.efficiencyStretches([
+          { id: 'a', date: '2026-01-01', odometer: 1000, litres: 10, cost: 1, fullTank: false },
+          { id: 'b', date: '2026-01-05', odometer: 1200, litres: 40, cost: 1, fullTank: true },
+          { id: 'c', date: '2026-01-10', odometer: 1700, litres: 30, cost: 1, fullTank: true },
+        ]);
+        assertEqual(s.length, 1);
+        assertEqual([s[0].km, s[0].litres], [500, 30]);
+      });
+      it('empty / single input gives no stretches', () => {
+        assertEqual(M.efficiencyStretches([]), []);
+        assertEqual(M.efficiencyStretches(null), []);
+        assertEqual(M.efficiencyStretches([fuelRecs()[0]]), []);
+      });
+      it('rollingAverage over last 5', () => {
+        assertEqual(M.rollingAverage([1, 2, 3, 4, 5, 6]), [1, 1.5, 2, 2.5, 3, 4]);
+        assertEqual(M.rollingAverage([1, 2, 3], 2), [1, 1.5, 2.5]);
+        assertEqual(M.rollingAverage([null, 2]), [null, 2]);
+      });
+      it('fuelSummary', () => {
+        const f = M.fuelSummary(fuelData(), 'v1');
+        assertEqual(f.count, 5);
+        assertEqual(f.latest.endId, 'f5');
+        assertClose(f.average.l100, 80 / 1100 * 100);
+        assertClose(f.deltaPct, 10, 1e-9);
+        assertEqual(f.better, false);
+        assertClose(f.fuelCostPerKm, 200 / 1100);
+        assertEqual(f.pricePerLitreSeries.length, 5);
+        assertClose(f.pricePerLitreSeries[0].price, 2.5);
+        assertEqual([f.totalLitres, f.totalCost], [155, 390]);
+        assertEqual(f.recent.map(r => r.id), ['f5', 'f4', 'f3']);
+        assertEqual(f.rollingL100.length, 2);
+      });
+      it('fuelSummary with no data', () => {
+        const f = M.fuelSummary(M.emptyData(), 'v1');
+        assertEqual([f.latest, f.average, f.deltaPct, f.fuelCostPerKm], [null, null, null, null]);
+      });
+    });
+
+    describe('Odometer and km per day', () => {
+      it('currentOdometer takes the highest of fuel, service log and start', () => {
+        const d = fuelData();
+        assertEqual(M.currentOdometer(d, 'v1'), 11600);
+        d.serviceLog.push({ id: 's', vehicleId: 'v1', date: '2026-02-20', odometer: 11800, cost: 0 });
+        assertEqual(M.currentOdometer(d, 'v1'), 11800);
+        assertEqual(M.currentOdometer(M.normalize({ vehicles: [{ id: 'v9', startOdometer: 500 }] }).data, 'v9'), 500);
+      });
+      it('kmPerDay uses records in the window', () => {
+        assertClose(M.kmPerDay(fuelData(), 'v1', '2026-02-10'), 1600 / 40);
+      });
+      it('kmPerDay falls back to all records when < 3 in 90 days', () => {
+        assertClose(M.kmPerDay(fuelData(), 'v1', T), 40);
+      });
+      it('kmPerDay last-90-days window', () => {
+        const d = M.normalize({
+          vehicles: [{ id: 'v1' }],
+          fuel: [
+            { id: 'a', vehicleId: 'v1', date: '2025-01-01', odometer: 1000, litres: 1, cost: 1 },
+            { id: 'b', vehicleId: 'v1', date: '2026-11-01', odometer: 20000, litres: 1, cost: 1 },
+            { id: 'c', vehicleId: 'v1', date: '2026-11-21', odometer: 20400, litres: 1, cost: 1 },
+          ],
+          serviceLog: [{ id: 'l', vehicleId: 'v1', date: '2026-12-01', odometer: 20600 }],
+        }).data;
+        assertClose(M.kmPerDay(d, 'v1', T), 20);
+      });
+      it('kmPerDay is null with fewer than 2 records', () => {
+        const d = M.normalize({ vehicles: [{ id: 'v1' }], fuel: [{ id: 'a', vehicleId: 'v1', date: '2026-01-01', odometer: 1000, litres: 1, cost: 1 }] }).data;
+        assertEqual(M.kmPerDay(d, 'v1', T), null);
+      });
+    });
+
+    describe('Fuel validation', () => {
+      const d = M.normalize({
+        vehicles: [{ id: 'v1', startOdometer: 9000 }],
+        fuel: fuelRecs().filter(r => ['f1', 'f3', 'f5'].includes(r.id)),
+      }).data;
+      const base = { vehicleId: 'v1', litres: 30, cost: 80 };
+      const fields = errs => errs.map(e => e.field);
+      it('valid entry between neighbours', () => {
+        assertEqual(M.validateFuel(d, Object.assign({}, base, { date: '2026-01-15', odometer: 10300 })), []);
+      });
+      it('rejects odometer equal to the previous reading', () => {
+        assertEqual(fields(M.validateFuel(d, Object.assign({}, base, { date: '2026-01-15', odometer: 10000 }))), ['odometer']);
+        assertEqual(fields(M.validateFuel(d, Object.assign({}, base, { date: '2026-03-01', odometer: 11600 }))), ['odometer']);
+      });
+      it('rejects a backwards odometer', () => {
+        const e = M.validateFuel(d, Object.assign({}, base, { date: '2026-01-15', odometer: 9999 }));
+        assertEqual(fields(e), ['odometer']);
+        assertTrue(/10,000/.test(e[0].message), e[0].message);
+      });
+      it('rejects odometer at/above the next reading', () => {
+        assertEqual(fields(M.validateFuel(d, Object.assign({}, base, { date: '2026-01-15', odometer: 10700 }))), ['odometer']);
+      });
+      it('editing excludes the entry itself', () => {
+        assertEqual(M.validateFuel(d, Object.assign({}, base, { id: 'f3', date: '2026-01-20', odometer: 10600 })), []);
+        assertEqual(fields(M.validateFuel(d, Object.assign({}, base, { id: 'f3', date: '2026-01-20', odometer: 11700 }))), ['odometer']);
+      });
+      it('positive numbers and a valid date are required', () => {
+        assertEqual(fields(M.validateFuel(d, { vehicleId: 'v1', date: '2026-04-01', odometer: 12000, litres: 0, cost: -1 })), ['litres', 'cost']);
+        assertEqual(fields(M.validateFuel(d, { vehicleId: 'v1', date: 'nope', odometer: 'x', litres: 'abc', cost: '' })), ['date', 'odometer', 'litres', 'cost']);
+      });
+      it('below the starting odometer is rejected', () => {
+        assertEqual(fields(M.validateFuel(d, Object.assign({}, base, { date: '2025-12-01', odometer: 8000 }))), ['odometer']);
+      });
+    });
+
+    describe('Default schedule per vehicle', () => {
+      const ids = list => list.map(s => s.templateId).sort();
+      it('petrol with a belt gets every item, all on', () => {
+        const s = M.defaultServicesFor({ id: 'v', engine: 'petrol', timingDrive: 'belt', usage: 'normal', startOdometer: 100, purchaseDate: '2026-01-01' }, T);
+        assertEqual(s.length, 15);
+        assertTrue(s.every(x => x.enabled && x.source === 'default' && x.lastDoneEstimated && x.vehicleId === 'v'));
+        assertEqual([s[0].lastDoneKm, s[0].lastDoneDate], [100, '2026-01-01']);
+      });
+      it('EV gets no oil, air filter, spark plugs, transmission or timing belt', () => {
+        const s = M.defaultServicesFor({ id: 'v', engine: 'ev', timingDrive: 'belt', usage: 'normal' }, T);
+        assertEqual(s.length, 10);
+        ['oil', 'air-filter', 'spark-plugs', 'transmission', 'timing-belt'].forEach(t => assertTrue(!ids(s).includes(t), t));
+      });
+      it('chain engines skip the timing belt; diesel skips spark plugs', () => {
+        const s = M.defaultServicesFor({ id: 'v', engine: 'diesel', timingDrive: 'chain', usage: 'normal' }, T);
+        assertEqual(s.length, 13);
+        assertTrue(!ids(s).includes('timing-belt') && !ids(s).includes('spark-plugs'));
+      });
+      it('unknown timing drive adds the belt switched off', () => {
+        const s = M.defaultServicesFor({ id: 'v', engine: 'petrol', timingDrive: 'unknown', usage: 'normal' }, T);
+        const belt = s.find(x => x.templateId === 'timing-belt');
+        assertEqual(belt.enabled, false);
+        assertTrue(belt.note.length > 0);
+        assertEqual(M.serviceStatus(belt, 0, null, T, null, {}).status, 'off');
+      });
+      it('severe use takes the severe column', () => {
+        const sev = M.defaultServicesFor({ id: 'v', engine: 'petrol', timingDrive: 'belt', usage: 'severe' }, T);
+        const oil = sev.find(x => x.templateId === 'oil');
+        assertEqual([oil.intervalKm, oil.intervalMonths], [5000, 6]);
+        const plugs = sev.find(x => x.templateId === 'spark-plugs');
+        assertEqual([plugs.intervalKm, plugs.intervalMonths], [60000, null]);
+        const nor = M.defaultServicesFor({ id: 'v', engine: 'petrol', timingDrive: 'belt', usage: 'normal' }, T);
+        assertEqual([nor.find(x => x.templateId === 'oil').intervalKm, nor.find(x => x.templateId === 'oil').intervalMonths], [10000, 12]);
+      });
+      it('newVehicle defaults to severe use and returns its services', () => {
+        const r = M.newVehicle({ name: 'Corolla', engine: 'ev' }, T);
+        assertEqual([r.vehicle.name, r.vehicle.usage, r.vehicle.purchaseDate, r.vehicle.engine], ['Corolla', 'severe', T, 'ev']);
+        assertEqual(r.services.length, 10);
+        assertTrue(r.services.every(s => s.vehicleId === r.vehicle.id));
+      });
+      it('applyDefaultIntervals keeps manual figures', () => {
+        const v = { id: 'v', engine: 'petrol', timingDrive: 'belt', usage: 'normal' };
+        const s = M.defaultServicesFor(v, T);
+        const i = s.findIndex(x => x.templateId === 'oil');
+        s[i] = Object.assign({}, s[i], { intervalKm: 7500, source: 'manual' });
+        const out = M.applyDefaultIntervals(s, Object.assign({}, v, { usage: 'severe' }));
+        assertEqual(out[i].intervalKm, 7500);
+        assertEqual(out.find(x => x.templateId === 'cabin-filter').intervalKm, 10000);
+      });
+    });
+
+    describe('Service status', () => {
+      const svc = { id: 's1', name: 'Oil', intervalKm: 10000, intervalMonths: 12, lastDoneKm: 20000, lastDoneDate: '2026-01-01', enabled: true };
+      const veh = { startOdometer: 0, purchaseDate: '2026-01-01' };
+      const S = (odo, rate, today, s) => M.serviceStatus(s || svc, odo, rate, today, M.DEFAULT_SETTINGS, veh);
+      it('due km and due date', () => {
+        const r = S(25000, null, '2026-06-01');
+        assertEqual([r.dueKm, r.dueDate, r.remainingKm, r.status, r.estDate, r.nextDate, r.dueBy], [30000, '2027-01-01', 5000, 'ok', null, '2027-01-01', 'date']);
+      });
+      it('due soon within warnKm (1,000 km)', () => {
+        assertEqual(S(29000, null, '2026-06-01').status, 'soon');
+        assertEqual(S(28999, null, '2026-06-01').status, 'ok');
+        assertEqual(S(30000, null, '2026-06-01').status, 'soon');
+      });
+      it('overdue past the km', () => { assertEqual(S(30001, null, '2026-06-01').status, 'overdue'); });
+      it('due soon within warnDays (30 days)', () => {
+        assertEqual(S(25000, null, '2026-12-02').status, 'soon');
+        assertEqual(S(25000, null, '2026-12-01').status, 'ok');
+      });
+      it('overdue past the date', () => { assertEqual(S(25000, null, '2027-01-02').status, 'overdue'); });
+      it('estimated date from km per day; whichever first wins', () => {
+        const r = S(25000, 50, '2026-06-01');
+        assertEqual([r.estDate, r.nextDate, r.dueBy, r.status], ['2026-09-09', '2026-09-09', 'km', 'ok']);
+        const r2 = S(25000, 200, '2026-06-01');
+        assertEqual([r2.estDate, r2.status], ['2026-06-26', 'soon']);
+      });
+      it('km-only item has no due date', () => {
+        const r = S(25000, null, T, Object.assign({}, svc, { intervalMonths: null }));
+        assertEqual([r.dueDate, r.dueKm, r.dueBy], [null, 30000, 'km']);
+      });
+      it('custom warn thresholds', () => {
+        const r = M.serviceStatus(svc, 27000, null, '2026-06-01', { warnKm: 5000, warnDays: 7 }, veh);
+        assertEqual(r.status, 'soon');
+      });
+      it('missing last-done falls back to the vehicle start', () => {
+        const r = M.serviceStatus({ intervalKm: 10000, intervalMonths: 12 }, 500, null, '2026-06-01', null, { startOdometer: 100, purchaseDate: '2026-01-01' });
+        assertEqual([r.dueKm, r.dueDate], [10100, '2027-01-01']);
+      });
+      it('life hint from 80% of expected life', () => {
+        const brakes = { templateId: 'brakes', intervalKm: 20000, intervalMonths: 12, lastDoneKm: 40000, lastDoneDate: '2026-06-01' };
+        assertEqual(M.serviceStatus(brakes, 47000, null, T, null, { startOdometer: 0 }).lifeHint, null);
+        const h = M.serviceStatus(brakes, 49000, null, T, null, { startOdometer: 0 }).lifeHint;
+        assertEqual(h.usedPct, 82);
+        const bat = M.serviceStatus({ templateId: 'battery', intervalMonths: 12, lastDoneDate: '2026-06-01' }, 0, null, T, null, { purchaseDate: '2024-01-01' });
+        assertTrue(bat.lifeHint && bat.status === 'ok', 'battery hint should not change status');
+      });
+      it('applyServiceLog moves the logged items forward', () => {
+        const list = [
+          { id: 'a', lastDoneDate: '2026-01-01', lastDoneKm: 0, lastDoneEstimated: true, intervalKm: 10000, intervalMonths: 12 },
+          { id: 'b', lastDoneDate: '2026-06-01', lastDoneKm: 5000, lastDoneEstimated: false },
+          { id: 'c', lastDoneDate: '2026-01-01', lastDoneKm: 0 },
+        ];
+        const out = M.applyServiceLog(list, { date: '2026-05-01', odometer: 4000, serviceIds: ['a', 'b'] });
+        assertEqual([out[0].lastDoneDate, out[0].lastDoneKm, out[0].lastDoneEstimated], ['2026-05-01', 4000, false]);
+        assertEqual(out[1], list[1], 'older log must not move b backwards');
+        assertEqual(out[2], list[2]);
+        assertEqual(list[0].lastDoneKm, 0, 'input not mutated');
+        const one = M.applyServiceLog(list, { date: '2026-07-01', odometer: 6000, serviceId: 'b' });
+        assertEqual([one[1].lastDoneDate, one[1].lastDoneKm], ['2026-07-01', 6000]);
+      });
+      it('logging an overdue item makes it OK', () => {
+        const s = { id: 'a', intervalKm: 10000, intervalMonths: 12, lastDoneKm: 0, lastDoneDate: '2025-01-01' };
+        assertEqual(M.serviceStatus(s, 11000, null, T, null, {}).status, 'overdue');
+        const moved = M.applyServiceLog([s], { date: T, odometer: 11000, serviceIds: ['a'] })[0];
+        assertEqual(M.serviceStatus(moved, 11000, null, T, null, {}).status, 'ok');
+      });
+      it('groupVisits groups items within 30 days or 1,000 km', () => {
+        const g = M.groupVisits([
+          { name: 'A', nextDate: '2027-01-10', dueKm: 30000, status: 'soon' },
+          { name: 'D', nextDate: '2027-06-01', dueKm: null, status: 'ok' },
+          { name: 'B', nextDate: '2027-01-25', dueKm: null, status: 'ok' },
+          { name: 'C', nextDate: '2027-03-01', dueKm: 30500, status: 'ok' },
+          { name: 'X', nextDate: '2027-01-11', dueKm: 30000, status: 'off' },
+        ], M.DEFAULT_SETTINGS);
+        assertEqual(g.length, 2);
+        assertEqual(g[0].items.map(i => i.name), ['A', 'B', 'C']);
+        assertEqual([g[0].date, g[0].km, g[0].status], ['2027-01-10', 30000, 'soon']);
+        assertEqual(g[1].items.map(i => i.name), ['D']);
+      });
+    });
+
+    describe('Car age and COE', () => {
+      it('carAge from the original registration date', () => {
+        assertEqual(M.carAge({ originalRegDate: '2020-09-15' }, T), { years: 6, months: 2, totalMonths: 74, fromDate: '2020-09-15' });
+        assertEqual(M.carAge({}, T), null);
+      });
+      const coe = { coeStartDate: '2022-10-01', coeExpiryDate: '2032-09-30', engineCc: 2500 };
+      it('coeStatus countdown', () => {
+        const s = M.coeStatus(coe, T);
+        assertEqual([s.monthsLeft, s.yearsLeft, s.remMonths, s.remDays, s.status, s.reminderStage, s.label], [69, 5, 9, 20, 'ok', null, '5 yrs 9 mths']);
+        assertTrue(s.usedPct > 0 && s.usedPct < 100);
+      });
+      it('coeStatus reminders at 12, 6, 3 months', () => {
+        assertEqual(M.coeStatus(coe, '2031-10-01').reminderStage, 12);
+        assertEqual(M.coeStatus(coe, '2032-04-01').reminderStage, 6);
+        assertEqual(M.coeStatus(coe, '2032-07-01').reminderStage, 3);
+        assertEqual(M.coeStatus(coe, '2032-04-01').status, 'soon');
+      });
+      it('coeStatus after expiry: late renewal window and fee', () => {
+        const s = M.coeStatus(coe, '2032-10-05');
+        assertEqual([s.status, s.lateRenewal, s.lateFee, s.mustDispose], ['overdue', true, 200, false]);
+        assertEqual(M.coeStatus(coe, '2032-11-01').mustDispose, true);
+      });
+      it('expiry derived from start + term when missing', () => {
+        assertEqual(M.coeExpiry({ coeStartDate: '2020-03-15' }), '2030-03-14');
+        assertEqual(M.coeExpiry({ coeStartDate: '2020-03-15', coeTermYears: 5 }), '2025-03-14');
+      });
+      it('renewal cost: 10 years = PQP, 5 years = half rounded up', () => {
+        assertEqual(M.coeRenewalCost(100000, 10), 100000);
+        assertEqual(M.coeRenewalCost(100000, 5), 50000);
+        assertEqual(M.coeRenewalCost(100001, 5), 50001);
+        assertEqual(M.coeRenewalCost(99999.5, 5), 50000);
+        assertEqual(M.coeRenewalCost(0, 10), null);
+      });
+      it('category A on a renewed 5-year COE must deregister', () => {
+        const n = M.coeRenewalNotes({ coeCategory: 'A', coeTermYears: 5, coeRenewals: 1 });
+        assertEqual(n.mustDeregister, true);
+        assertEqual(n.canRenew, false);
+        assertTrue(n.notes.some(x => x.code === 'must-deregister'));
+      });
+      it('category C can keep renewing for 5 years; 10-year A is fine', () => {
+        assertEqual(M.coeRenewalNotes({ coeCategory: 'C', coeTermYears: 5, coeRenewals: 2 }).mustDeregister, false);
+        const a = M.coeRenewalNotes({ coeCategory: 'A', coeTermYears: 10, coeRenewals: 1 });
+        assertEqual(a.mustDeregister, false);
+        assertTrue(a.notes.some(x => x.code === 'five-year-once'));
+        assertEqual(M.coeRenewalNotes({ coeCategory: 'B', coeTermYears: 5, coeRenewals: 0 }).mustDeregister, false);
+      });
+      it('early renewal forfeits the unused months', () => {
+        const n = M.coeRenewalNotes({ coeCategory: 'B', coeStartDate: '2017-07-01', coeExpiryDate: '2027-06-30' }, T);
+        assertEqual([n.newStartIfRenewedToday, n.monthsLost], ['2027-01-01', 6]);
+        assertTrue(n.notes.some(x => x.code === 'early-renewal'));
+      });
+      it('late renewal and disposal notes', () => {
+        const late = M.coeRenewalNotes({ coeCategory: 'A', coeExpiryDate: '2026-11-30', engineCc: 1500 }, T);
+        assertTrue(late.notes.some(x => x.code === 'late-renewal' && /S\$100/.test(x.message)));
+        const gone = M.coeRenewalNotes({ coeCategory: 'A', coeExpiryDate: '2026-10-31' }, T);
+        assertEqual(gone.canRenew, false);
+        assertTrue(gone.notes.some(x => x.code === 'must-dispose'));
+      });
+      it('COE late fee by engine size', () => {
+        assertEqual([M.coeLateFee(1000), M.coeLateFee(1600), M.coeLateFee(1601), M.coeLateFee(5000)], [50, 100, 150, 250]);
+      });
+    });
+
+    describe('Rebates and paper value', () => {
+      const coeInfo = { coeQpPaid: 120000, coeStartDate: '2020-03-15', coeExpiryDate: '2030-03-14', coeTermYears: 10 };
+      it('COE rebate is pro-rata by unused months', () => {
+        assertEqual(M.coeRebate(coeInfo, '2020-03-15').amount, 120000);
+        assertEqual(M.coeRebate(coeInfo, '2025-03-15').amount, 60000);
+        const r = M.coeRebate(coeInfo, '2025-04-10');
+        assertEqual([r.unusedMonths, r.amount], [59, 59000]);
+        assertEqual(M.coeRebate(coeInfo, '2030-03-20').amount, 0);
+      });
+      it('COE rebate on a 5-year COE uses 60 months', () => {
+        const r = M.coeRebate({ coeQpPaid: 50000, coeStartDate: '2026-01-01', coeExpiryDate: '2030-12-31', coeTermYears: 5 }, '2028-07-01');
+        assertEqual([r.termMonths, r.unusedMonths, r.amount], [60, 30, 25000]);
+      });
+      const pre = { originalRegDate: '2018-06-01', arfPaid: 50000, parfTier: 'pre2023', parfEligible: true, coeRenewals: 0 };
+      it('PARF pre-2023: 75% to 50%, no cap', () => {
+        assertEqual(M.parfRebate(pre, '2023-06-01').amount, 37500);
+        assertEqual(M.parfRebate(pre, '2023-06-02').amount, 35000);
+        assertEqual(M.parfRebate(pre, '2027-12-01').pct, 50);
+        assertEqual(M.parfRebate(pre, '2028-06-01').amount, 25000);
+        assertEqual(M.parfRebate(Object.assign({}, pre, { arfPaid: 200000 }), '2020-01-01').amount, 150000);
+      });
+      it('PARF nil over 10 years', () => {
+        const r = M.parfRebate(pre, '2028-06-02');
+        assertEqual([r.amount, r.reason], [0, 'over-10-years']);
+      });
+      it('PARF 2023 tier is capped at S$60,000', () => {
+        const info = { originalRegDate: '2023-06-01', arfPaid: 100000, parfTier: '2023' };
+        const r = M.parfRebate(info, T);
+        assertEqual([r.pct, r.amount, r.capped], [75, 60000, true]);
+        assertEqual(M.parfRebate(Object.assign({}, info, { arfPaid: 50000 }), '2031-01-01').amount, 30000);
+      });
+      it('PARF 2026 tier: 30% to 5%, capped at S$30,000', () => {
+        const info = { originalRegDate: '2026-03-01', arfPaid: 80000, parfTier: '2026' };
+        assertEqual(M.parfRebate(info, '2027-03-01').amount, 24000);
+        assertEqual(M.parfRebate(Object.assign({}, info, { arfPaid: 150000 }), '2027-03-01').amount, 30000);
+        assertEqual(M.parfRebate(info, '2035-06-01').amount, 4000);
+      });
+      it('PARF nil if not eligible or renewed', () => {
+        assertEqual(M.parfRebate(Object.assign({}, pre, { parfEligible: false }), '2020-01-01').reason, 'not-eligible');
+        assertEqual(M.parfRebate(Object.assign({}, pre, { coeRenewals: 1 }), '2020-01-01').amount, 0);
+      });
+      it('PARF tier inferred from COE start date when missing', () => {
+        assertEqual(M.parfRebate({ originalRegDate: '2026-03-01', coeStartDate: '2026-03-01', arfPaid: 80000 }, '2027-03-01').tier, '2026');
+      });
+      const car = Object.assign({}, coeInfo, { originalRegDate: '2020-03-15', arfPaid: 40000, parfTier: 'pre2023' });
+      it('paper value = COE rebate + PARF rebate', () => {
+        assertEqual(M.paperValue(car, '2025-03-15'), { coe: 60000, parf: 30000, total: 90000 });
+      });
+      it('paper value series runs from COE start to expiry', () => {
+        const s = M.paperValueSeries(car);
+        assertEqual(s.length, 121);
+        assertEqual([s[0].date, s[0].value], ['2020-03-15', 150000]);
+        assertEqual([s[120].date, s[120].coe, s[120].parf, s[120].value], ['2030-03-14', 0, 20000, 20000]);
+        assertTrue(s.every((p, i) => i === 0 || p.value <= s[i - 1].value), 'falls over time');
+      });
+      it('COE depreciation per year', () => {
+        const dep = M.coeDepreciationPerYear({ purchasePrice: 150000, purchaseDate: '2020-03-15', info: car });
+        assertClose(dep, 130000 / (3651 / 365.25), 0.01);
+        assertEqual(M.coeDepreciationPerYear({ purchaseDate: '2020-03-15', info: car }), null);
+      });
+    });
+
+    describe('Road tax', () => {
+      const info = { originalRegDate: '2014-06-01', engineCc: 1500 };
+      it('age surcharge at 10, 11, 12 and 14+ years', () => {
+        assertEqual(M.roadTaxSurchargePct(info, '2020-01-01'), 0);
+        assertEqual(M.roadTaxSurchargePct(info, '2024-06-01'), 0);
+        assertEqual(M.roadTaxSurchargePct(info, '2024-12-01'), 10);
+        assertEqual(M.roadTaxSurchargePct(info, '2025-12-01'), 20);
+        assertEqual(M.roadTaxSurchargePct(info, '2026-12-10'), 30);
+        assertEqual(M.roadTaxSurchargePct(info, '2028-12-01'), 50);
+        assertEqual(M.roadTaxSurchargePct(info, '2035-01-01'), 50);
+      });
+      it('estimate strips the old surcharge and applies the new one', () => {
+        const e = M.roadTaxEstimate(1000, info, '2025-12-01', 12);
+        assertEqual([e.amount, e.surchargePct], [1090.91, 20]);
+        assertEqual(M.roadTaxEstimate(1000, info, '2025-12-01', 12, '2023-12-01').amount, 1200);
+        assertEqual(M.roadTaxEstimate(1000, info, '2025-12-01', 6, '2023-12-01').amount, 600);
+        assertEqual(M.roadTaxEstimate(1000, info, '2024-12-01', 12).amount, 1100);
+        assertEqual(M.roadTaxEstimate(0, info, '2024-12-01'), null);
+      });
+      it('late fee bands by lateness and engine size', () => {
+        assertEqual(M.roadTaxLateFee(1500, 0), 0);
+        assertEqual(M.roadTaxLateFee(1500, 10), 20);
+        assertEqual(M.roadTaxLateFee(1000, 30), 10);
+        assertEqual(M.roadTaxLateFee(2500, 31), 90);
+        assertEqual(M.roadTaxLateFee(3500, 76), 100);
+        assertEqual(M.roadTaxLateFee(1800, 80), 100);
+        assertEqual(M.roadTaxLateFee(1200, 100), 240);
+        assertEqual(M.roadTaxLateFee(null, 5), 50);
+      });
+    });
+
+    describe('LTA inspection', () => {
+      it('2-year-old car: first inspection at 3 years', () => {
+        const r = M.inspectionDue({ originalRegDate: '2024-12-01' }, [], T);
+        assertEqual([r.dueDate, r.rule, r.status], ['2027-12-01', 'none-yet', 'ok']);
+        assertEqual(M.inspectionDue({ originalRegDate: '2024-12-01' }, [], '2027-10-01').status, 'soon');
+      });
+      it('5-year-old car: every 2 years from the last inspection', () => {
+        const info = { originalRegDate: '2021-12-01' };
+        const r = M.inspectionDue(info, [{ date: '2024-11-15' }], T);
+        assertEqual([r.dueDate, r.rule, r.basis, r.status], ['2026-12-01', 'every-2-years', 'lastInspection', 'overdue']);
+        const done = M.inspectionDue(info, [{ date: '2024-11-15' }, { date: '2026-11-20' }], T);
+        assertEqual([done.dueDate, done.status], ['2028-12-01', 'ok']);
+        const failed = M.inspectionDue(info, [{ date: '2024-11-15' }, { date: '2026-11-20', details: { result: 'fail' } }], T);
+        assertEqual(failed.dueDate, '2026-12-01');
+      });
+      it('no records: assumes past inspections done (estimated)', () => {
+        const r = M.inspectionDue({ originalRegDate: '2021-12-01' }, [], T);
+        assertEqual([r.dueDate, r.estimated], ['2028-12-01', true]);
+      });
+      it('11-year-old car: every year', () => {
+        const info = { originalRegDate: '2015-06-01' };
+        const r = M.inspectionDue(info, [{ date: '2026-05-20' }], T);
+        assertEqual([r.dueDate, r.rule, r.status], ['2027-06-01', 'yearly', 'ok']);
+        assertEqual(M.inspectionDue(info, [{ date: '2025-06-01' }], T).dueDate, '2026-06-01');
+        assertEqual(M.inspectionDue(info, [{ date: '2025-06-01' }], T).status, 'overdue');
+      });
+      it('LTA notice date overrides', () => {
+        const info = { originalRegDate: '2021-12-01', inspectionDueDate: '2027-02-15' };
+        const r = M.inspectionDue(info, [{ date: '2024-11-15' }], T);
+        assertEqual([r.dueDate, r.basis, r.status], ['2027-02-15', 'override', 'soon']);
+        const stale = M.inspectionDue({ originalRegDate: '2021-12-01', inspectionDueDate: '2024-10-01' }, [{ date: '2024-11-15' }], T);
+        assertEqual(stale.basis, 'lastInspection');
+      });
+    });
+
+    describe('Insurance gaps', () => {
+      const P = (from, to) => ({ type: 'insurance', coversFrom: from, coversTo: to });
+      it('back-to-back policies leave no gap', () => {
+        assertEqual(M.insuranceGaps([P('2025-01-01', '2025-12-31'), P('2026-01-01', '2026-12-31')], '2025-06-01', '2026-05-31'), []);
+      });
+      it('gap between policies', () => {
+        const g = M.insuranceGaps([P('2026-01-15', '2027-01-14'), P('2025-01-01', '2025-12-31')], '2025-06-01', '2026-05-31');
+        assertEqual(g.map(x => [x.from, x.to, x.days, x.kind]), [['2026-01-01', '2026-01-14', 14, 'between']]);
+      });
+      it('policy ends before the road tax period ends', () => {
+        const g = M.insuranceGaps([P('2025-03-04', '2026-03-03')], '2025-06-01', '2026-05-31');
+        assertEqual(g.map(x => [x.from, x.to, x.kind]), [['2026-03-04', '2026-05-31', 'after']]);
+        assertTrue(/3 Mar 2026/.test(g[0].message), g[0].message);
+      });
+      it('policy starts after the road tax period starts', () => {
+        const g = M.insuranceGaps([P('2025-07-01', '2026-06-30')], '2025-06-01', '2026-05-31');
+        assertEqual(g.map(x => [x.from, x.to, x.days, x.kind]), [['2025-06-01', '2025-06-30', 30, 'before']]);
+      });
+      it('no policy at all', () => {
+        assertEqual(M.insuranceGaps([], '2025-06-01', '2026-05-31').map(x => x.kind), ['none']);
+      });
+      it('overlapping policies merge; gaps without a road tax range', () => {
+        assertEqual(M.insuranceGaps([P('2025-01-01', '2025-12-31'), P('2025-06-01', '2026-06-30')]), []);
+        assertEqual(M.insuranceGaps([P('2025-01-01', '2025-12-31'), P('2026-02-01', '2026-12-31')]).map(x => [x.from, x.to]), [['2026-01-01', '2026-01-31']]);
+      });
+    });
+
+    describe('Renewals ("Coming up")', () => {
+      const d = M.normalize({
+        settings: { activeVehicleId: 'v1' },
+        vehicles: [{ id: 'v1', name: 'Car', startOdometer: 5000, purchaseDate: '2017-04-01',
+          info: { originalRegDate: '2017-04-01', coeStartDate: '2017-04-01', coeExpiryDate: '2027-03-31', engineCc: 1500 } }],
+        services: [{ id: 's1', vehicleId: 'v1', name: 'Oil', intervalKm: 10000, intervalMonths: 12, lastDoneKm: 0, lastDoneDate: '2025-10-01' }],
+        expenses: [
+          { id: 'rt', vehicleId: 'v1', type: 'roadtax', date: '2025-12-20', amount: 1000, coversFrom: '2026-01-01', coversTo: '2026-12-31', details: { months: 12 } },
+          { id: 'in', vehicleId: 'v1', type: 'insurance', date: '2026-06-20', amount: 1500, coversFrom: '2026-07-01', coversTo: '2027-06-30' },
+        ],
+      }).data;
+      it('lists only soon/overdue items in date order', () => {
+        const r = M.renewals(d, 'v1', T);
+        assertEqual(r.map(x => [x.kind, x.date, x.status]), [
+          ['service', '2026-10-01', 'overdue'], ['roadtax', '2026-12-31', 'soon'], ['coe', '2027-03-31', 'soon']]);
+        assertEqual([r[0].id, r[0].tab, r[1].id, r[2].tab], ['s1', 'service', 'rt', 'ownership']);
+      });
+      it('{all:true} includes everything', () => {
+        const r = M.renewals(d, 'v1', T, { all: true });
+        assertEqual(r.map(x => x.kind).sort(), ['coe', 'inspection', 'insurance', 'roadtax', 'service']);
+      });
+      it('roadTaxStatus estimate and insurance gap check', () => {
+        const rt = M.roadTaxStatus(d, 'v1', T);
+        assertEqual([rt.expiry, rt.daysLeft, rt.status, rt.lateFee, rt.estimate12.amount, rt.estimate6.amount], ['2026-12-31', 21, 'soon', 0, 1000, 500]);
+        const late = M.roadTaxStatus(d, 'v1', '2027-01-10');
+        assertEqual([late.daysLate, late.lateFee], [10, 20]);
+        const ins = M.insuranceStatus(d, 'v1', T);
+        assertEqual([ins.status, ins.gaps.map(g => g.kind)], ['ok', ['before']]);
+      });
+      it('unknown vehicle gives an empty list', () => { assertEqual(M.renewals(d, 'nope', T), []); });
+    });
+
+    describe('Yearly summary', () => {
+      const d = M.normalize({
+        vehicles: [{ id: 'v1', startOdometer: 9000, purchaseDate: '2025-06-01' }],
+        fuel: [
+          { id: 'a', vehicleId: 'v1', date: '2025-12-20', odometer: 9500, litres: 40, cost: 100 },
+          { id: 'b', vehicleId: 'v1', date: '2026-01-01', odometer: 10000, litres: 40, cost: 100 },
+          { id: 'c', vehicleId: 'v1', date: '2026-01-20', odometer: 10600, litres: 40, cost: 100 },
+          { id: 'd', vehicleId: 'v1', date: '2026-03-05', odometer: 11100, litres: 30, cost: 80, fullTank: false },
+          { id: 'e', vehicleId: 'v1', date: '2026-03-20', odometer: 11600, litres: 20, cost: 50 },
+        ],
+        serviceLog: [
+          { id: 'l1', vehicleId: 'v1', date: '2026-02-10', odometer: 10800, cost: 300 },
+          { id: 'l2', vehicleId: 'v1', date: '2026-07-15', odometer: 13000, cost: 450 },
+        ],
+        expenses: [
+          { id: 'x1', vehicleId: 'v1', type: 'insurance', date: '2026-01-05', amount: 1200 },
+          { id: 'x2', vehicleId: 'v1', type: 'roadtax', date: '2026-03-01', amount: 800 },
+          { id: 'x3', vehicleId: 'v1', type: 'coe', date: '2026-05-01', amount: 50000 },
+          { id: 'x4', vehicleId: 'v1', type: 'inspection', date: '2026-03-02', amount: 80 },
+          { id: 'x5', vehicleId: 'v1', type: 'other', date: '2026-08-01', amount: 25 },
+          { id: 'x6', vehicleId: 'v1', type: 'other', date: '2025-11-01', amount: 40 },
+        ],
+      }).data;
+      const y = M.yearSummary(d, 'v1', 2026);
+      it('category totals', () => {
+        assertEqual(y.totals, { fuel: 330, service: 750, insurance: 1200, roadtax: 800, coe: 50000, inspection: 80, other: 25 });
+        assertEqual(y.total, 53185);
+      });
+      it('totals equal the sum of the records', () => {
+        const recSum = d.fuel.filter(r => r.date.startsWith('2026')).reduce((t, r) => t + r.cost, 0) +
+          d.serviceLog.filter(r => r.date.startsWith('2026')).reduce((t, r) => t + r.cost, 0) +
+          d.expenses.filter(r => r.date.startsWith('2026')).reduce((t, r) => t + r.amount, 0);
+        assertEqual(y.total, recSum);
+        assertEqual(y.byMonth.reduce((t, m) => t + m.total, 0), recSum);
+      });
+      it('by month', () => {
+        assertEqual(y.byMonth.length, 12);
+        assertEqual([y.byMonth[0].fuel, y.byMonth[0].insurance, y.byMonth[0].total], [200, 1200, 1400]);
+        assertEqual([y.byMonth[2].fuel, y.byMonth[2].roadtax, y.byMonth[2].inspection, y.byMonth[2].total], [130, 800, 80, 1010]);
+        assertEqual(y.byMonth[11].total, 0);
+      });
+      it('km, litres, efficiency, cost per km', () => {
+        assertEqual([y.km, y.litres], [3500, 130]);
+        assertClose(y.avgEfficiency.l100, 130 / 2100 * 100);
+        assertClose(y.costPerKm, 3185 / 3500);
+        assertClose(y.costPerKmInclCoe, 53185 / 3500);
+        assertEqual(y.depreciation, null);
+      });
+      it('previous year and years with data', () => {
+        assertEqual(y.prevYearTotal, 140);
+        assertEqual(M.yearsWithData(d, 'v1'), [2026, 2025]);
+        const y25 = M.yearSummary(d, 'v1', 2025);
+        assertEqual([y25.km, y25.prevYearTotal, y25.total], [500, null, 140]);
+      });
+      it('a year with no data is empty', () => {
+        const e = M.yearSummary(d, 'v1', 2023);
+        assertEqual([e.hasData, e.total, e.km, e.costPerKm, e.avgEfficiency], [false, 0, 0, null, null]);
+      });
+    });
+
+    describe('normalize', () => {
+      it('tolerates null and garbage', () => {
+        [null, undefined, 'garbage', 42, [], true, { vehicles: 'x', fuel: {}, settings: 5 }].forEach(raw => {
+          const r = M.normalize(raw);
+          assertEqual(r.changed, true);
+          assertEqual(r.data, M.emptyData());
+        });
+      });
+      const raw = {
+        version: 0,
+        settings: { warnDays: 'abc', currency: '', efficiencyUnit: 'kml', activeVehicleId: 'zzz', theme: 'dark' },
+        vehicles: [
+          { id: 'v1', name: 'Car', engine: 'rocket', info: { coeTermYears: '5', coeCategory: 'Z', coeRenewals: -2, engineCc: '1,496' } },
+          { id: 'v1', name: 'Dup' }, null, 7, { name: '' },
+        ],
+        fuel: [
+          { id: 'f1', vehicleId: 'v1', date: '2026-01-01', odometer: '10,000', litres: '40.5', cost: 100 },
+          { id: 'f1', vehicleId: 'v1', date: '2026-01-02', odometer: 10100, litres: 40, cost: 100 },
+          { vehicleId: 'v1', date: 'bad', odometer: 1, litres: 1, cost: 1 },
+          { vehicleId: 'nope', date: '2026-01-01', odometer: 1, litres: 1, cost: 1 },
+          { vehicleId: 'v1', date: '2026-01-02', odometer: 10, litres: 0, cost: 1 },
+          'junk',
+        ],
+        services: [{ id: 's1', vehicleId: 'v1', templateId: 'oil', intervalKm: '10000' }, { vehicleId: 'v1' }],
+        serviceLog: [{ id: 'l1', vehicleId: 'v1', serviceId: 's1', date: '2026-01-01', odometer: 10000 }, { vehicleId: 'v1', date: '2026-01-01' }],
+        expenses: [{ id: 'e1', vehicleId: 'v1', type: 'weird', date: '2026-01-01', amount: '12.5' }, { vehicleId: 'v1', type: 'roadtax', date: '2026-01-01' }],
+      };
+      const r = M.normalize(raw);
+      it('drops duplicate ids, junk vehicles and fills names', () => {
+        assertEqual(r.changed, true);
+        assertEqual(r.data.vehicles.length, 2);
+        assertEqual(r.data.vehicles[0].name, 'Car');
+        assertEqual(r.data.vehicles[1].name, 'My car');
+        assertTrue(typeof r.data.vehicles[1].id === 'string' && r.data.vehicles[1].id !== 'v1');
+      });
+      it('fixes vehicle fields and info', () => {
+        const v = r.data.vehicles[0];
+        assertEqual([v.engine, v.timingDrive, v.usage, v.startOdometer], ['petrol', 'unknown', 'normal', 0]);
+        assertEqual([v.info.coeTermYears, v.info.coeCategory, v.info.coeRenewals, v.info.engineCc, v.info.parfEligible, v.info.parfTier], [5, null, 0, 1496, true, 'pre2023']);
+      });
+      it('keeps only valid fuel records, coercing numbers', () => {
+        assertEqual(r.data.fuel.length, 1);
+        const f = r.data.fuel[0];
+        assertEqual([f.id, f.odometer, f.litres, f.cost, f.fullTank, f.missedPrevious, f.station], ['f1', 10000, 40.5, 100, true, false, '']);
+      });
+      it('services, log and expenses', () => {
+        assertEqual(r.data.services.length, 1, 'nameless non-template service dropped');
+        assertEqual([r.data.services[0].name, r.data.services[0].intervalKm, r.data.services[0].source, r.data.services[0].kind], ['Engine oil and filter', 10000, 'default', 'replace']);
+        assertEqual(r.data.serviceLog.length, 1);
+        assertEqual([r.data.serviceLog[0].serviceIds, r.data.serviceLog[0].serviceId, r.data.serviceLog[0].cost], [['s1'], 's1', 0]);
+        assertEqual(r.data.expenses.length, 1);
+        assertEqual([r.data.expenses[0].type, r.data.expenses[0].amount, r.data.expenses[0].details], ['other', 12.5, {}]);
+      });
+      it('settings defaults and active vehicle', () => {
+        const s = r.data.settings;
+        assertEqual([s.warnDays, s.warnKm, s.currency, s.efficiencyUnit, s.activeVehicleId, s.theme], [30, 1000, 'S$', 'kml', 'v1', 'dark']);
+        assertEqual(r.data.version, 1);
+      });
+      it('is idempotent: normalized data reports no change', () => {
+        assertEqual(M.normalize(JSON.parse(JSON.stringify(r.data))).changed, false);
+      });
+      it('a full round trip through JSON keeps every record', () => {
+        const nv = M.newVehicle({ name: 'X' }, T);
+        const data = M.emptyData();
+        data.vehicles.push(nv.vehicle);
+        data.services = nv.services;
+        const back = M.normalize(JSON.parse(JSON.stringify(data)));
+        assertEqual(back.data.services.length, nv.services.length);
+        assertEqual(back.data.vehicles[0].id, nv.vehicle.id);
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

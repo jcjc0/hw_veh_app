@@ -170,7 +170,7 @@ Shown like a magazine "spec sheet" box:
   - **COE rebate** = QP (or PQP) paid × unused months ÷ COE term in months (120 for 10 years).
   - **PARF rebate:** only if PARF-eligible and the car is not more than 10 years old. It is a percentage of the ARF paid that depends on age at deregistration. The percentage band depends on when the COE was obtained (`parfTier`):
     - COE from the 2nd bidding exercise in Feb 2026 onwards: 30% (≤ 5 yrs), 25%, 20%, 15%, 10%, 5% (9–10 yrs), with a cap of **S$30,000**.
-    - From the 2nd bidding exercise in Feb 2023 to the 1st in Feb 2026: 75% down to 5% over the same age bands, with a cap of **S$60,000**.
+    - From the 2nd bidding exercise in Feb 2023 to the 1st in Feb 2026: 75%, 70%, 65%, 60%, 55%, 50% over the same age bands, with a cap of **S$60,000**.
     - Before Feb 2023: 75% down to 50%, with no cap.
   - **Paper value** = COE rebate + PARF rebate. After renewal, the PARF rebate is nil.
   - It is shown as a small chart of paper value falling over the COE term, with "today" marked.
