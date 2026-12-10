@@ -48,6 +48,7 @@
   --c-roadtax: #CC79A7;
   --c-coe: #D55E00;
   --c-inspection: #56B4E9;
+  --c-parking: #6A4C93;
   --c-other: #8C8579;
 
   /* Type */
@@ -104,6 +105,7 @@ html[data-theme="dark"] {
   --c-roadtax: #E39BC8;
   --c-coe: #F5813A;
   --c-inspection: #9AD3F5;
+  --c-parking: #B9A2E0;
   --c-other: #A69F92;
 
   --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 18px 44px rgb(0 0 0 / .6);
@@ -149,17 +151,17 @@ img, svg { max-width: 100%; }
    ========================================================================== */
 .app {
   display: grid;
-  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--rail-w);
   grid-template-rows: auto 1fr auto;
   grid-template-areas:
-    "rail masthead"
-    "rail main"
-    "rail footer";
+    "masthead rail"
+    "main rail"
+    "footer rail";
   min-height: 100vh;
   min-height: 100dvh;
 }
 
-/* --- Side rail of printed index tabs --- */
+/* --- Side rail of printed index tabs, on the right like a book's fore-edge --- */
 .rail {
   grid-area: rail;
   position: sticky;
@@ -169,14 +171,14 @@ img, svg { max-width: 100%; }
   display: flex;
   flex-direction: column;
   background: var(--paper-3);
-  box-shadow: inset -1px 0 0 var(--rule-strong);   /* page edge; the active tab paints over it */
-  padding: var(--space-5) 0 var(--space-4) var(--space-3);
+  box-shadow: inset 1px 0 0 var(--rule-strong);    /* page edge; the active tab paints over it */
+  padding: var(--space-5) var(--space-3) var(--space-4) 0;
   overflow-y: auto;
   scrollbar-width: none;
 }
 .rail::-webkit-scrollbar { display: none; }
 .rail-head {
-  margin: 0 var(--space-3) var(--space-3) var(--space-2);
+  margin: 0 var(--space-2) var(--space-3) var(--space-3);
   font: 600 var(--fs-xs)/1 var(--sans);
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -190,11 +192,11 @@ img, svg { max-width: 100%; }
   display: grid;
   justify-items: start;
   gap: .2rem;
-  margin: 0 1px 0 10px;                 /* stepped back from the active tab */
-  padding: .6rem .75rem .65rem .85rem;
+  margin: 0 10px 0 1px;                 /* stepped back from the active tab */
+  padding: .6rem .85rem .65rem .75rem;
   border: 1px solid var(--rule);
-  border-right: 0;
-  border-radius: 9px 0 0 9px;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
   background: var(--paper-2);
   color: var(--ink-2);
   text-align: left;
@@ -213,8 +215,8 @@ img, svg { max-width: 100%; }
   text-transform: uppercase;
 }
 .tab[aria-selected="true"] {
-  margin-left: 0;
-  margin-right: 0;                      /* flush with the page, covering its edge */
+  margin-left: 0;                       /* flush with the page, covering its edge */
+  margin-right: 0;
   background: var(--paper);
   color: var(--ink);
   border-color: var(--rule-strong);
@@ -224,10 +226,10 @@ img, svg { max-width: 100%; }
 .tab[aria-selected="true"]::before {
   content: "";
   position: absolute;
-  left: -1px; top: -1px; bottom: -1px;
+  right: -1px; top: -1px; bottom: -1px;
   width: 4px;
   background: var(--accent);
-  border-radius: 9px 0 0 9px;
+  border-radius: 0 9px 9px 0;
 }
 .tab:focus-visible { outline-offset: -4px; }
 .rail-spine {
@@ -320,9 +322,51 @@ img, svg { max-width: 100%; }
   min-width: 0;
   width: 100%;
   max-width: 80rem;
+  justify-self: center;
+  position: relative;                   /* anchors the page-flip overlay */
   padding: var(--space-6) var(--gutter) var(--space-7);
 }
 .panel { scroll-margin-top: 4.5rem; animation: panel-in .35s var(--ease); }
+.main.is-flipping .panel { animation: none; }
+
+/* --- Page flip between tabs ---
+   The spine is the left edge, the index tabs the right. Going forward, a snapshot of the old page
+   turns over to the left and reveals the new one; going back, the new page turns in from the left
+   over a snapshot of the old one. Snapshots are inert copies, removed when the turn ends. */
+.flip-stage {                          /* covers only the part of the page on screen (top/height set in JS) */
+  position: absolute;
+  left: 0; right: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;                     /* the lifting edge stays below the masthead */
+  perspective: 1800px;
+  perspective-origin: 0 50%;
+}
+.flip-page {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  will-change: transform;
+}
+.flip-page::after {                     /* light falling across the curling page */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / .18));
+  opacity: 0;
+}
+.flip-page.turn-away { animation: flip-away var(--flip-ms, 650ms) cubic-bezier(.45, .05, .35, 1) forwards; box-shadow: 8px 0 24px rgb(0 0 0 / .12); }
+.flip-page.turn-away::after { animation: flip-shade var(--flip-ms, 650ms) ease-in forwards; }
+.flip-page.turn-in { animation: flip-in var(--flip-ms, 650ms) cubic-bezier(.45, .05, .35, 1) forwards; box-shadow: 8px 0 24px rgb(0 0 0 / .12); }
+.flip-page.turn-in::after { animation: flip-shade var(--flip-ms, 650ms) ease-out reverse forwards; }
+@keyframes flip-away { from { transform: rotateY(0); } to { transform: rotateY(-180deg); } }
+@keyframes flip-in { from { transform: rotateY(-180deg); } to { transform: rotateY(0); } }
+@keyframes flip-shade { from { opacity: 0; } to { opacity: 1; } }
 .panel:focus { outline: none; }
 .panel:focus-visible { outline: 2px solid var(--focus); outline-offset: 8px; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
@@ -1010,7 +1054,10 @@ img, svg { max-width: 100%; }
 .visit-when { font: 700 1.25rem/1.25 var(--serif); }
 .visit-note { margin-top: var(--space-3); }
 
-.status-row { list-style: none; margin: 0; padding: var(--space-3) 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) var(--space-5);
+.parking-passes { margin: 0; }
+.parking-pass { display: grid; gap: var(--space-2); padding: var(--space-3) 0; }
+.parking-pass.is-off { opacity: .7; }
+.status-row { list-style: none; margin: 0; padding: var(--space-3) 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3) var(--space-5);
   border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); }
 .status-cell { display: grid; gap: .3rem; justify-items: start; min-width: 0; }
 .status-link { text-decoration: none; }
@@ -1233,8 +1280,9 @@ img, svg { max-width: 100%; }
  *                                 coe:{fiveYearOnceCategories, lateRenewalMonths, lateFee:{ccBands,fees}},
  *                                 roadTax:{ageSurcharge:[{overYears,pct}], lateFee:{ccBands, tiers:[{maxDays,label,fees}]}, expiredFineMax},
  *                                 inspection:{firstAtYears, biennialUntilYears, leadMonths, validWindowMonths},
- *                                 reminders:{coeMonths:[12,6,3], roadTaxDays, insuranceDays, inspectionMonths}}
- *   EXPENSE_TYPES                [{id:"insurance"|"roadtax"|"coe"|"inspection"|"other", label}]
+ *                                 reminders:{coeMonths:[12,6,3], roadTaxDays, insuranceDays, inspectionMonths, parkingDays},
+ *                                 parking:{operators, periodMonths}}
+ *   EXPENSE_TYPES                [{id:"insurance"|"roadtax"|"coe"|"inspection"|"parking"|"other", label}]
  *   COE_CATEGORIES               [{id:"A".."E", label}]
  *   ENGINES, TIMING_DRIVES, USAGES, PARF_TIERS, YEAR_CATEGORIES (string arrays)
  *
@@ -1316,12 +1364,17 @@ img, svg { max-width: 100%; }
  *   roadTaxStatus(data, vehicleId, today) -> {expiry, daysLeft, status, daysLate, lateFee, lastAnnualAmount,
  *                                    estimate12, estimate6, latest} | null
  *   insuranceStatus(data, vehicleId, today) -> {expiry, daysLeft, status, latest, gaps} | null
+ *   parkingPasses(data, vehicleId, today) -> [{key, carpark, operator, giro, ended, expiry, daysLeft,
+ *                                    status:"ok"|"soon"|"overdue"|"off", months, monthlyCost, latest, records}]
+ *                                   one per car park (expense type "parking", grouped by details.carpark);
+ *                                   "soon" within SG_RULES.reminders.parkingDays, GIRO passes only flag once lapsed,
+ *                                   details.ended on the latest record switches a pass "off"
  *
  * Summaries
- *   renewals(data, vehicleId, today, {all}?) -> [{kind:"service"|"coe"|"roadtax"|"insurance"|"inspection", id, label,
+ *   renewals(data, vehicleId, today, {all}?) -> [{kind:"service"|"coe"|"roadtax"|"insurance"|"inspection"|"parking", id, label,
  *                                    date, km, status, tab:"service"|"ownership"}] sorted by date (then km);
  *                                    only soon/overdue unless {all:true}
- *   yearSummary(data, vehicleId, year) -> {year, totals:{fuel,service,insurance,roadtax,coe,inspection,other},
+ *   yearSummary(data, vehicleId, year) -> {year, totals:{fuel,service,insurance,roadtax,coe,inspection,parking,other},
  *                                    byMonth:[12 x {fuel,...,other,total}], total, km, litres,
  *                                    avgEfficiency:{l100,kml}|null, costPerKm (excl. COE)|null, costPerKmInclCoe|null,
  *                                    depreciation|null, prevYearTotal|null, hasData}
@@ -1444,7 +1497,7 @@ const Model = (() => {
   const TIMING_DRIVES = ['belt', 'chain', 'unknown'];
   const USAGES = ['normal', 'severe'];
   const PARF_TIERS = ['pre2023', '2023', '2026'];
-  const YEAR_CATEGORIES = ['fuel', 'service', 'insurance', 'roadtax', 'coe', 'inspection', 'other'];
+  const YEAR_CATEGORIES = ['fuel', 'service', 'insurance', 'roadtax', 'coe', 'inspection', 'parking', 'other'];
 
   const DEFAULT_SETTINGS = deepFreeze({
     currency: 'S$', efficiencyUnit: 'l100', warnDays: 30, warnKm: 1000, activeVehicleId: null,
@@ -1534,7 +1587,8 @@ const Model = (() => {
       periodMonths: [6, 12],
     },
     inspection: { firstAtYears: 3, biennialUntilYears: 10, leadMonths: 3, validWindowMonths: 3 },
-    reminders: { coeMonths: [12, 6, 3], roadTaxDays: 30, insuranceDays: 30, inspectionMonths: 3 },
+    reminders: { coeMonths: [12, 6, 3], roadTaxDays: 30, insuranceDays: 30, inspectionMonths: 3, parkingDays: 14 },
+    parking: { operators: ['HDB', 'URA', 'Condo', 'Office', 'Private', 'Other'], periodMonths: [1, 3, 6, 12] },
   });
 
   const EXPENSE_TYPES = deepFreeze([
@@ -1542,6 +1596,7 @@ const Model = (() => {
     { id: 'roadtax', label: 'Road tax' },
     { id: 'coe', label: 'COE renewal' },
     { id: 'inspection', label: 'Inspection' },
+    { id: 'parking', label: 'Season parking' },
     { id: 'other', label: 'Other' },
   ]);
   const EXPENSE_IDS = EXPENSE_TYPES.map(t => t.id);
@@ -2334,6 +2389,38 @@ const Model = (() => {
     return st;
   }
 
+  /** One entry per season parking pass (grouped by car park name), latest period first in each. */
+  function parkingPasses(data, vid, today) {
+    const recs = expensesFor(data, vid, 'parking');
+    const groups = new Map();
+    recs.forEach(r => {
+      const name = (isObj(r.details) && typeof r.details.carpark === 'string' && r.details.carpark.trim()) || 'Season parking';
+      const key = name.toLowerCase();
+      if (!groups.has(key)) groups.set(key, { carpark: name, records: [] });
+      groups.get(key).records.push(r);
+    });
+    const out = [];
+    groups.forEach((g, key) => {
+      const latest = latestCover(g.records);
+      if (!latest) return;
+      const det = isObj(latest.details) ? latest.details : {};
+      const giro = !!det.giro, ended = !!det.ended;
+      const lead = giro ? 0 : SG_RULES.reminders.parkingDays;
+      const st = isDate(today) ? coverState(latest, today, lead) : { expiry: latest.coversTo, daysLeft: null, status: 'ok', latest };
+      let months = num(det.months);
+      if (!(months > 0) && isDate(latest.coversFrom)) months = Math.max(1, monthsBetween(latest.coversFrom, addDays(latest.coversTo, 1)));
+      out.push(Object.assign(st, {
+        key, carpark: det.carpark || g.carpark, operator: det.operator || null, giro, ended,
+        status: ended ? 'off' : st.status,
+        months: months > 0 ? months : null,
+        monthlyCost: months > 0 ? Math.round((latest.amount / months) * 100) / 100 : null,
+        records: g.records.slice().sort((a, b) => ((a.coversFrom || a.date) < (b.coversFrom || b.date) ? 1 : -1)),
+      }));
+    });
+    const rank = { overdue: 0, soon: 1, ok: 2, off: 3 };
+    return out.sort((a, b) => rank[a.status] - rank[b.status] || (a.expiry < b.expiry ? -1 : 1));
+  }
+
   /* ---------------------------------------------------------------- summaries */
 
   function renewals(data, vid, today, opts) {
@@ -2357,6 +2444,10 @@ const Model = (() => {
     if (ins) out.push({ kind: 'insurance', id: ins.latest.id, label: 'Insurance expiry', date: ins.expiry, km: null, status: ins.status, tab: 'ownership' });
     const insp = inspectionDue(v.info, expensesFor(data, vid, 'inspection'), today);
     if (insp) out.push({ kind: 'inspection', id: v.id, label: 'LTA inspection due', date: insp.dueDate, km: null, status: insp.status, tab: 'ownership' });
+    parkingPasses(data, vid, today).forEach(p => {
+      if (p.status === 'off') return;
+      out.push({ kind: 'parking', id: p.latest.id, label: `Season parking: ${p.carpark}`, date: p.expiry, km: null, status: p.status, tab: 'ownership' });
+    });
     return out
       .filter(x => all || x.status === 'soon' || x.status === 'overdue')
       .sort((a, b) => {
@@ -2367,7 +2458,7 @@ const Model = (() => {
       });
   }
 
-  const emptyCats = () => ({ fuel: 0, service: 0, insurance: 0, roadtax: 0, coe: 0, inspection: 0, other: 0 });
+  const emptyCats = () => ({ fuel: 0, service: 0, insurance: 0, roadtax: 0, coe: 0, inspection: 0, parking: 0, other: 0 });
   const yearOf = d => Number(d.slice(0, 4));
 
   function yearTotal(data, vid, year) {
@@ -2449,7 +2540,7 @@ const Model = (() => {
     serviceStatus, applyServiceLog, groupVisits,
     carAge, coeExpiry, coeStatus, coeRenewalCost, coeRenewalNotes, coeRebate, parfRebate, paperValue,
     paperValueSeries, coeDepreciationPerYear, roadTaxSurchargePct, roadTaxEstimate, roadTaxLateFee,
-    coeLateFee, inspectionDue, insuranceGaps, roadTaxStatus, insuranceStatus,
+    coeLateFee, inspectionDue, insuranceGaps, roadTaxStatus, insuranceStatus, parkingPasses,
     renewals, yearSummary, yearsWithData,
   };
 })();
@@ -2640,8 +2731,80 @@ function renderTab(name) {
   }
 }
 
+/* --- Page flip: a paper page turning between tabs (see the .flip-* CSS) --- */
+const PageFlip = (() => {
+  const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const DURATION = 650;
+  let running = null;
+
+  /** How far main's top is scrolled above the viewport (0 if it starts on screen). */
+  const scrolledInto = main => Math.max(0, -main.getBoundingClientRect().top);
+
+  /** An inert, id-free copy of a panel, laid out like it (main's padding included), shifted up by `offset`
+      so the copy shows what was on screen. */
+  function snapshot(panel, main, offset) {
+    const page = h('div', { class: 'flip-page', 'aria-hidden': 'true', inert: true });
+    const cs = getComputedStyle(main);
+    page.style.padding = `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`;
+    const copy = panel.cloneNode(true);
+    copy.hidden = false;
+    copy.style.animation = 'none';
+    copy.style.marginTop = -offset + 'px';
+    // Drop ids outside SVG (chart gradients and clip paths keep theirs) so getElementById still finds the real page.
+    [copy, ...copy.querySelectorAll('[id]')].forEach(el => { if (!el.closest('svg')) el.removeAttribute('id'); });
+    page.append(copy);
+    return page;
+  }
+
+  function finish() {
+    if (!running) return;
+    clearTimeout(running.timer);
+    running.stage.remove();
+    running.main.classList.remove('is-flipping');
+    running = null;
+  }
+
+  /** Call before the old panel is hidden; returns run(newPanel) to call once the new one is drawn. */
+  function prepare(oldPanel, forward) {
+    finish();
+    const main = oldPanel && oldPanel.parentElement;
+    if (!main || reduceMQ.matches || document.hidden) return null;
+    const oldPage = snapshot(oldPanel, main, scrolledInto(main));   // what the reader was looking at
+    return function run(newPanel) {
+      // The sheet that turns is the part of the page now on screen, so it pivots about its own middle.
+      const top = scrolledInto(main);
+      const height = Math.min(window.innerHeight - Math.max(0, main.getBoundingClientRect().top), main.offsetHeight - top);
+      if (height < 80) return;
+      const stage = h('div', { class: 'flip-stage', 'aria-hidden': 'true' });
+      stage.style.top = top + 'px';
+      stage.style.height = height + 'px';
+      stage.style.setProperty('--flip-ms', DURATION + 'ms');
+      if (forward) {
+        oldPage.classList.add('turn-away');            // old page turns over to the left, new one beneath
+        stage.append(oldPage);
+      } else {
+        const newPage = snapshot(newPanel, main, top);  // new page turns in from the left over the old one
+        newPage.classList.add('turn-in');
+        stage.append(oldPage, newPage);
+      }
+      main.classList.add('is-flipping');
+      main.append(stage);
+      running = { stage, main, timer: setTimeout(finish, DURATION + 60) };
+    };
+  }
+
+  return { prepare, finish };
+})();
+
+let activations = 0;
+
 function activate(name, sub = '') {
   const changed = Router.current.tab !== name;
+  const oldTab = Router.current.tab;
+  const flip = changed && activations > 0
+    ? PageFlip.prepare(document.getElementById('tab-' + oldTab), TAB_IDS.indexOf(name) > TAB_IDS.indexOf(oldTab))
+    : null;
+  activations++;
   Router.current = { tab: name, sub };
   for (const btn of $$('[role="tab"]', tablist)) {
     const on = btn.dataset.tab === name;
@@ -2653,15 +2816,17 @@ function activate(name, sub = '') {
   const tab = TABS.find(t => t.id === name);
   document.title = name === 'overview' ? 'The Logbook' : `${tab.label} · The Logbook`;
   renderTab(name);
+  // Bring the section head into view if the reader had scrolled down (before the flip measures the screen).
+  const panel = document.getElementById('tab-' + name);
+  if (changed && activations > 1 && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+  if (flip) flip(panel);
   return changed;
 }
 
 window.addEventListener('hashchange', () => {
   const r = Router.parse();
-  const changed = activate(r.tab, r.sub);
-  // Bring the section head into view if the reader had scrolled down.
+  activate(r.tab, r.sub);   // also scrolls the section head into view when the tab changed
   const panel = document.getElementById('tab-' + r.tab);
-  if (changed && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
   // A link that switched or redrew the tab took the focused control with it: move focus to the
   // highlighted entry (a deep link), else the panel, so keyboard users carry on from there.
   const a = document.activeElement;
@@ -3016,8 +3181,8 @@ App.empty = function (message) { return h('p', { class: 'empty' }, message); };
    ===================================================================== */
 const Charts = (() => {
   const NS = 'http://www.w3.org/2000/svg';
-  const CATS = ['fuel', 'service', 'insurance', 'roadtax', 'coe', 'inspection', 'other'];
-  const DEFAULTS = ['--c-fuel', '--ink', '--c-service', '--c-insurance', '--c-coe', '--c-roadtax', '--c-inspection', '--c-other'];
+  const CATS = ['fuel', 'service', 'insurance', 'roadtax', 'coe', 'inspection', 'parking', 'other'];
+  const DEFAULTS = ['--c-fuel', '--ink', '--c-service', '--c-insurance', '--c-coe', '--c-roadtax', '--c-inspection', '--c-parking', '--c-other'];
   let uid = 0;
 
   function s(tag, attrs = {}, ...kids) {
@@ -4811,7 +4976,8 @@ App.registerView('service', function renderService(body, { sub }) {
    ===================================================================== */
 const OM_HINT = 'OneMotoring → Vehicle details.';
 const COVER_LABELS = { comprehensive: 'Comprehensive', tpft: 'Third party, fire & theft', tp: 'Third party only' };
-const OTHER_CATEGORIES = ['Parking season', 'ERP top-up', 'Car wash', 'Accessories', 'Repairs', 'Tyres', 'Fines', 'Other'];
+// Season passes have their own panel. Older "Parking season" costs keep their label (openOtherForm adds unknown categories).
+const OTHER_CATEGORIES = ['ERP top-up', 'Parking (one-off)', 'Car wash', 'Accessories', 'Repairs', 'Tyres', 'Fines', 'Other'];
 const LTA_LINKS = [
   ['Inspection', 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/inspection.html'],
   ['COE renewal', 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/coe-renewal.html'],
@@ -5384,6 +5550,110 @@ function inspectionPanel(v, data, today, hl) {
       : h('p', { class: 'muted small m-0' }, 'No inspections logged.'));
 }
 
+/* ---------- Season parking ----------
+   One expense of type "parking" per paid period. Periods are grouped into passes by car park name
+   (Model.parkingPasses). "Renew" pre-fills the next period; "Stop tracking" marks the latest period ended. */
+function openParkingForm(rec, pass) {
+  const v = Store.vehicle(), today = App.today();
+  const det = (rec && rec.details) || (pass && pass.latest.details) || {};
+  const rules = Model.SG_RULES.parking;
+  const months0 = Number(det.months) || 1;
+  const toFor = (from, months) => (from ? Model.addDays(Model.addMonths(from, months), -1) : null);
+  const from0 = rec ? rec.coversFrom : pass ? Model.addDays(pass.expiry, 1) : today;
+  const names = [...new Set(Model.expensesFor(Store.data, v.id, 'parking').map(r => r.details && r.details.carpark).filter(Boolean))];
+  const listId = 'parking-names';
+  const form = h('form', null,
+    h('datalist', { id: listId }, names.map(n => h('option', { value: n }))),
+    h('div', { class: 'form-grid' },
+      field({ label: 'Car park', name: 'carpark', value: det.carpark || '', required: true,
+        attrs: { maxlength: 60, list: listId, autocomplete: 'off' }, hint: 'e.g. "Blk 123 Tampines" or "Office, Raffles Place".' }),
+      field({ label: 'Operator', name: 'operator', type: 'select', value: det.operator || 'HDB', options: rules.operators }),
+      field({ label: 'Date paid', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
+      field({ label: 'Period', name: 'months', type: 'select', value: String(months0),
+        options: rules.periodMonths.map(m => ({ value: String(m), label: m === 1 ? '1 month' : `${m} months` })) }),
+      field({ label: 'From', name: 'from', type: 'date', value: from0, required: true,
+        hint: pass ? `The day after the last period ended, ${fmtDate(pass.expiry)}.` : null }),
+      field({ label: 'To', name: 'to', type: 'date', value: rec ? rec.coversTo : toFor(from0, months0), required: true }),
+      field({ label: 'Amount paid', name: 'amount', type: 'number', value: rec ? rec.amount : (pass ? pass.latest.amount : ''), required: true,
+        suffix: App.config.currency, attrs: { min: 0 }, hint: 'For the whole period.' }),
+      field({ label: 'Paid by GIRO', name: 'giro', type: 'checkbox', value: !!det.giro,
+        hint: 'Renews automatically, so only a lapsed pass is flagged.' })),
+    field({ label: 'Note', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 200 } }));
+  autoField(form, 'to', d => toFor(d.from, Number(d.months)), ['from', 'months'], { touched: !!rec });
+
+  App.openForm(rec ? 'Edit season parking' : pass ? `Renew: ${pass.carpark}` : 'Add season parking', form, {
+    kicker: 'Season parking', submitLabel: rec ? 'Save changes' : 'Save period',
+    validate: d => ({
+      date: notFuture(d.date),
+      to: d.from && d.to && d.to < d.from ? 'Must be after the start of the period.' : '',
+    }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    saveExpense(rec, {
+      vehicleId: v.id, type: 'parking', date: d.date, amount: d.amount, coversFrom: d.from, coversTo: d.to, note: d.note,
+      details: { carpark: d.carpark, operator: d.operator, months: Number(d.months), giro: !!d.giro, ended: false },
+    }, { undo: rec ? 'Season parking updated.' : `Season parking saved, to ${fmtDate(d.to)}.`, focus: 'own-park-add' });
+  });
+}
+
+function setParkingEnded(pass, ended) {
+  Store.update(d => {
+    const r = d.expenses.find(x => x.id === pass.latest.id);
+    if (!r) return false;
+    r.details = Object.assign({}, r.details, { ended });
+    return true;
+  }, { undo: ended ? `Stopped tracking ${pass.carpark}.` : `Tracking ${pass.carpark} again.`, focus: 'own-park-add' });
+}
+
+function parkingPanel(v, data, today, hl) {
+  const passes = Model.parkingPasses(data, v.id, today);
+  const live = passes.filter(p => p.status !== 'off');
+  const addBtn = h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-park-add' }, onClick: () => openParkingForm() }, '+ Add pass');
+  const head = live.length ? App.chip(live[0].status,live.length > 1 ? plural(live.length, 'pass', 'passes') : undefined) : statusChip(null);
+  if (!passes.length) {
+    return ownCard('parking', 'Season parking', head, hl,
+      App.empty('No season parking recorded. Add your HDB, URA, condo or office pass to get a reminder before it runs out.'),
+      h('div', { class: 'cluster' }, addBtn));
+  }
+  const monthly = live.reduce((a, p) => a + (p.monthlyCost || 0), 0);
+  return ownCard('parking', 'Season parking', head, hl,
+    live.length ? h('p', { class: 'small m-0' }, h('strong', null, fmtMoney(monthly)), ' a month across ', plural(live.length, 'pass', 'passes'), '.') : null,
+    h('ul', { class: 'list-ruled parking-passes' }, passes.map(p => {
+      const lapsed = p.daysLeft < 0;
+      return h('li', { class: ['parking-pass', p.status === 'off' ? 'is-off' : null] },
+        h('div', { class: 'split' },
+          h('div', null,
+            h('strong', null, p.carpark),
+            h('span', { class: 'row-sub muted xs' }, [p.operator, p.months ? (p.months === 1 ? 'monthly' : `every ${p.months} months`) : null,
+              p.giro ? 'GIRO' : null, p.monthlyCost != null ? `${fmtMoney(p.monthlyCost)}/month` : null].filter(Boolean).join(' · '))),
+          p.status === 'off' ? App.chip('off', 'Stopped') : App.chip(p.status, lapsed ? 'Lapsed' : undefined)),
+        p.status === 'off'
+          ? h('p', { class: 'small muted m-0' }, `Last period ended ${fmtDate(p.expiry)}.`)
+          : h('p', { class: 'small m-0' }, `${lapsed ? 'Ran out' : 'Paid until'} ${fmtDate(p.expiry)} (${relDays(p.daysLeft)}).`,
+            p.giro && !lapsed ? ' Renews by GIRO: log the next deduction when it shows on your statement.' : ''),
+        h('div', { class: 'cluster' },
+          p.status === 'off' ? null : h('button', { type: 'button', class: 'btn btn-sm', dataset: { focusKey: 'park-renew-' + p.key },
+            'aria-label': `Renew ${p.carpark}`, onClick: () => openParkingForm(null, p) }, 'Renew'),
+          h('button', { type: 'button', class: 'btn btn-sm btn-ghost', dataset: { focusKey: 'park-stop-' + p.key },
+            'aria-label': `${p.status === 'off' ? 'Resume tracking' : 'Stop tracking'} ${p.carpark}`,
+            onClick: () => setParkingEnded(p, p.status !== 'off') }, p.status === 'off' ? 'Resume' : 'Stop tracking')));
+    })),
+    h('div', { class: 'split' }, h('h4', { class: 'own-sub mb-0' }, 'Payments'), addBtn),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+      h('caption', { class: 'visually-hidden' }, 'Season parking payments, newest first'),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Period'), h('th', { scope: 'col' }, 'Car park'), h('th', { scope: 'col', class: 'num' }, 'Amount'),
+        h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+      h('tbody', null, Model.expensesFor(data, v.id, 'parking').slice().reverse().map(r => {
+        const d = r.details || {};
+        return h('tr', { id: 'exp-' + r.id, class: hl.row === r.id ? 'is-highlight' : null },
+          h('td', null, periodText(r.coversFrom, r.coversTo), h('span', { class: 'row-sub muted xs' }, `Paid ${fmtDate(r.date, 'short')}`)),
+          h('td', null, d.carpark || '—', r.note ? h('span', { class: 'row-sub muted xs' }, r.note) : null),
+          h('td', { class: 'num' }, fmtMoney(r.amount)),
+          h('td', null, rowActions('exp-' + r.id, `season parking from ${fmtDate(r.coversFrom)}`, () => openParkingForm(r), () => deleteExpense(r, 'Season parking payment', 'own-park-add'))));
+      })))));
+}
+
 /* ---------- Other costs ---------- */
 function openOtherForm(rec) {
   const v = Store.vehicle(), today = App.today(), det = (rec && rec.details) || {};
@@ -5391,9 +5661,9 @@ function openOtherForm(rec) {
   const form = h('form', null,
     h('div', { class: 'form-grid' },
       field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
-      field({ label: 'Kind of cost', name: 'category', type: 'select', value: det.category || 'Parking season', options: cats }),
+      field({ label: 'Kind of cost', name: 'category', type: 'select', value: det.category || 'ERP top-up', options: cats }),
       field({ label: 'Amount', name: 'amount', type: 'number', value: rec ? rec.amount : '', required: true, suffix: App.config.currency, attrs: { min: 0 } }),
-      field({ label: 'What for', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 120 }, hint: 'Optional, e.g. "HDB season parking, 3 months".' })));
+      field({ label: 'What for', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 120 }, hint: 'Optional. Season parking has its own panel above.' })));
   App.openForm(rec ? 'Edit cost' : 'Add another cost', form, {
     kicker: 'Other costs', submitLabel: rec ? 'Save changes' : 'Save cost',
     validate: d => ({ date: notFuture(d.date) }),
@@ -5410,7 +5680,7 @@ function otherPanel(v, data, hl) {
   const years = [...new Set(recs.map(r => r.date.slice(0, 4)))];
   return ownCard('other', 'Other costs', recs.length ? App.chip('tag', plural(recs.length, 'item')) : null, hl,
     h('div', { class: 'split' },
-      h('p', { class: 'muted small m-0' }, 'Season parking, ERP top-ups, washes, accessories and the rest.'),
+      h('p', { class: 'muted small m-0' }, 'ERP top-ups, washes, accessories and the rest.'),
       h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-other-add' }, onClick: () => openOtherForm() }, '+ Add cost')),
     recs.length
       ? years.map(y => {
@@ -5437,12 +5707,13 @@ App.registerView('ownership', function renderOwnership(body, { sub }) {
   const exp = id ? data.expenses.find(x => x.id === id && x.vehicleId === v.id) : null;
   if (!kind && exp) kind = exp.type;
   if (!kind && id === v.id) kind = 'coe';
-  const hl = { row: exp ? exp.id : null, panel: ['coe', 'roadtax', 'insurance', 'inspection', 'other'].includes(kind) ? kind : null };
+  const hl = { row: exp ? exp.id : null, panel: ['coe', 'roadtax', 'insurance', 'inspection', 'parking', 'other'].includes(kind) ? kind : null };
 
   const coe = Model.coeStatus(i, today);
   const rt = Model.roadTaxStatus(data, v.id, today);
   const ins = Model.insuranceStatus(data, v.id, today);
   const insp = Model.inspectionDue(i, Model.expensesFor(data, v.id, 'inspection'), today);
+  const parking = Model.parkingPasses(data, v.id, today).find(p => p.status !== 'off') || null;   // most urgent live pass
   const cell = (label, st, text, note, target) => h('li', { class: 'status-cell' },
     h('span', { class: 'stat-label' }, label),
     h('button', { type: 'button', class: 'btn btn-link status-link', 'aria-label': `${label}: ${text || 'not set'}. Go to the ${label.toLowerCase()} panel.`,
@@ -5459,11 +5730,13 @@ App.registerView('ownership', function renderOwnership(body, { sub }) {
     cell('COE', coe, coe ? (coe.daysLeft < 0 ? 'Expired' : coe.label) : null, coe ? fmtDate(coe.expiryDate) : null, 'coe'),
     cell('Road tax', rt, rt ? (rt.daysLeft < 0 ? 'Expired' : { ok: 'OK', soon: 'Due soon' }[rt.status]) : null, rt ? fmtDate(rt.expiry) : null, 'roadtax'),
     cell('Insurance', ins, ins ? (ins.daysLeft < 0 ? 'Expired' : (ins.gaps.length ? 'Gap' : { ok: 'OK', soon: 'Due soon' }[ins.status])) : null, ins ? fmtDate(ins.expiry) : null, 'insurance'),
-    cell('Inspection', insp, insp ? { ok: 'OK', soon: 'Due soon', overdue: 'Overdue' }[insp.status] : null, insp ? fmtDate(insp.dueDate) : null, 'inspection')));
+    cell('Inspection', insp, insp ? { ok: 'OK', soon: 'Due soon', overdue: 'Overdue' }[insp.status] : null, insp ? fmtDate(insp.dueDate) : null, 'inspection'),
+    parking ? cell('Parking', parking, parking.daysLeft < 0 ? 'Lapsed' : { ok: 'OK', soon: 'Due soon' }[parking.status], fmtDate(parking.expiry), 'parking') : null));
 
   body.append(h('div', { class: 'grid own-top' }, specSheet(v, today), coePanel(v, data, today, hl)));
   body.append(h('div', { class: 'grid grid-2' }, roadTaxPanel(v, data, today, hl), insurancePanel(v, data, today, hl)));
-  body.append(h('div', { class: 'grid grid-2' }, inspectionPanel(v, data, today, hl), otherPanel(v, data, hl)));
+  body.append(h('div', { class: 'grid grid-2' }, inspectionPanel(v, data, today, hl), parkingPanel(v, data, today, hl)));
+  body.append(otherPanel(v, data, hl));
 
   body.append(h('footer', { class: 'own-footer small' },
     h('p', { class: 'm-0' }, h('strong', null, `Rules as of ${fmtDate(Model.SG_RULES.asOf)}, check OneMotoring.`),
@@ -5477,7 +5750,7 @@ App.registerView('ownership', function renderOwnership(body, { sub }) {
 /* =====================================================================
    VIEWS 11 · 06 YEAR IN REVIEW  year picker, monthly stacked bars, category totals
    ===================================================================== */
-const CATEGORY_LABELS = { fuel: 'Fuel', service: 'Servicing', insurance: 'Insurance', roadtax: 'Road tax', coe: 'COE renewal', inspection: 'Inspection', other: 'Other' };
+const CATEGORY_LABELS = { fuel: 'Fuel', service: 'Servicing', insurance: 'Insurance', roadtax: 'Road tax', coe: 'COE renewal', inspection: 'Inspection', parking: 'Season parking', other: 'Other' };
 let reviewYear = null;
 
 /** "+12% on 2025" style change, coloured: spending more is worse. */

@@ -733,6 +733,39 @@
       it('unknown vehicle gives an empty list', () => { assertEqual(M.renewals(d, 'nope', T), []); });
     });
 
+    describe('Season parking', () => {
+      const P = (id, carpark, from, to, amount, det) => ({ id, vehicleId: 'v1', type: 'parking', date: from, amount, coversFrom: from, coversTo: to,
+        details: Object.assign({ carpark, operator: 'HDB', months: 1 }, det || {}) });
+      const d = M.normalize({
+        vehicles: [{ id: 'v1', name: 'Car' }],
+        expenses: [
+          P('h1', 'Blk 123', '2026-11-01', '2026-11-30', 110),
+          P('h2', 'blk 123', '2026-12-01', '2026-12-31', 110),
+          P('o1', 'Office', '2026-10-01', '2026-12-15', 450, { operator: 'Office', months: 3, giro: true }),
+          P('c1', 'Condo', '2026-01-01', '2026-06-30', 300, { operator: 'Condo', months: 6, ended: true }),
+        ],
+      }).data;
+      it('groups periods into passes by car park name (case-insensitive), most urgent first', () => {
+        const p = M.parkingPasses(d, 'v1', T);
+        assertEqual(p.map(x => [x.carpark, x.latest.id, x.expiry, x.status]), [
+          ['Office', 'o1', '2026-12-15', 'ok'], ['blk 123', 'h2', '2026-12-31', 'ok'], ['Condo', 'c1', '2026-06-30', 'off']]);
+        assertEqual(p[1].records.map(r => r.id), ['h2', 'h1']);
+        assertEqual([p[1].monthlyCost, p[0].monthlyCost, p[0].giro], [110, 150, true]);
+      });
+      it('reminder window, GIRO only flags once lapsed', () => {
+        const soon = M.parkingPasses(d, 'v1', '2026-12-20');
+        assertEqual(soon.find(x => x.key === 'blk 123').status, 'soon');
+        assertEqual(M.parkingPasses(d, 'v1', '2026-12-14').find(x => x.key === 'office').status, 'ok');
+        assertEqual(M.parkingPasses(d, 'v1', '2026-12-16').find(x => x.key === 'office').status, 'overdue');
+      });
+      it('shows in renewals and the yearly summary', () => {
+        const r = M.renewals(d, 'v1', '2026-12-20');
+        assertEqual(r.filter(x => x.kind === 'parking').map(x => [x.id, x.status, x.tab]), [['o1', 'overdue', 'ownership'], ['h2', 'soon', 'ownership']]);
+        assertEqual(M.yearSummary(d, 'v1', 2026).totals.parking, 970);
+        assertTrue(M.EXPENSE_TYPES.some(t => t.id === 'parking'));
+      });
+    });
+
     describe('Yearly summary', () => {
       const d = M.normalize({
         vehicles: [{ id: 'v1', startOdometer: 9000, purchaseDate: '2025-06-01' }],
@@ -758,7 +791,7 @@
       }).data;
       const y = M.yearSummary(d, 'v1', 2026);
       it('category totals', () => {
-        assertEqual(y.totals, { fuel: 330, service: 750, insurance: 1200, roadtax: 800, coe: 50000, inspection: 80, other: 25 });
+        assertEqual(y.totals, { fuel: 330, service: 750, insurance: 1200, roadtax: 800, coe: 50000, inspection: 80, parking: 0, other: 25 });
         assertEqual(y.total, 53185);
       });
       it('totals equal the sum of the records', () => {

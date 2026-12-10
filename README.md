@@ -1,10 +1,10 @@
 # The Logbook
 
-A personal web app for tracking what a car costs to run in Singapore: fuel fill-ups, servicing, COE, road tax, insurance, inspections and other costs. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It is laid out like a motoring magazine, with numbered section tabs down the side, and runs entirely in your browser: one HTML file, no server, no account, no dependencies.
+A personal web app for tracking what a car costs to run in Singapore: fuel fill-ups, servicing, COE, road tax, insurance, inspections, season parking and other costs. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It is laid out like a motoring magazine, with numbered index tabs down the right-hand side and pages that turn like a book's when you change tabs, and runs entirely in your browser: one HTML file, no server, no account, no dependencies.
 
 ## Features by tab
 
-**01 Overview** (the "cover"). Headline figures for the latest fuel efficiency, cost per km this year and spend this year, plus a COE countdown strip. A "Coming up" panel lists services, COE expiry, road tax, insurance and inspection dates that are due soon (amber) or overdue (red), each linking to its entry. Below it: a small efficiency trend and the last three fill-ups.
+**01 Overview** (the "cover"). Headline figures for the latest fuel efficiency, cost per km this year and spend this year, plus a COE countdown strip. A "Coming up" panel lists services, COE expiry, road tax, insurance, inspection and season parking dates that are due soon (amber) or overdue (red), each linking to its entry. Below it: a small efficiency trend and the last three fill-ups.
 
 **02 Fuel.** Log fill-ups with date, odometer, litres, total cost, full tank (on by default), "missed previous", and optional station and note. Price per litre is shown as you type. The table lists entries newest first with the efficiency and cost per km of each full-to-full stretch. Entries can be edited and deleted (with undo). The fuel log can be exported as CSV.
 
@@ -18,13 +18,14 @@ A personal web app for tracking what a car costs to run in Singapore: fuel fill-
 - **Road tax:** payment records (6 or 12 months), next expiry, an estimate of the next amount including the age surcharge for cars over 10 years, late-renewal fees, and a readiness checklist (insurance covers the new period, inspection passed, no outstanding fines).
 - **Insurance:** policy records (insurer, policy no., premium, NCD, excess, cover type), premium and NCD history, and a check for gaps in cover or cover that ends before the road tax period does.
 - **Inspection:** the next LTA periodic inspection date from the car's age and last inspection, which you can override with the date on LTA's notice. A failed inspection does not move the due date.
-- **Other costs:** parking season, ERP top-ups, car wash, accessories, repairs, tyres, fines and so on, listed by year.
+- **Season parking:** one pass per car park (HDB, URA, condo, office...), each period with its dates, amount and GIRO setting. Shows the cost per month and a reminder 14 days before a period ends (GIRO passes only once they lapse); "Renew" pre-fills the next period and "Stop tracking" silences a pass you gave up.
+- **Other costs:** one-off parking, ERP top-ups, car wash, accessories, repairs, tyres, fines and so on, listed by year.
 
-**06 Year in Review.** Pick a year to see a stacked bar chart of spending per month by category (fuel, servicing, insurance, road tax, COE renewal, inspection, other), category totals and shares, km driven, litres, average efficiency and running cost per km (with and without COE renewals), and the change against the previous year. COE depreciation is shown as a separate non-cash line. Payments count in the year they were paid.
+**06 Year in Review.** Pick a year to see a stacked bar chart of spending per month by category (fuel, servicing, insurance, road tax, COE renewal, inspection, season parking, other), category totals and shares, km driven, litres, average efficiency and running cost per km (with and without COE renewals), and the change against the previous year. COE depreciation is shown as a separate non-cash line. Payments count in the year they were paid.
 
 **07 Garage.** Add, edit and remove vehicles (removal can be undone), set the currency symbol, efficiency unit (L/100 km or km/L) and the "due soon" thresholds (default 30 days / 1,000 km), export and import backups, and export the fuel log as CSV.
 
-Also: multiple vehicles (picker in the masthead), light / dark / automatic theme, a narrow-screen layout, keyboard-navigable tabs, and two open tabs stay in sync.
+Also: multiple vehicles (picker in the masthead), light / dark / automatic theme, page-turn transitions between tabs (off with reduced motion), a narrow-screen layout, keyboard-navigable tabs, and two open tabs stay in sync.
 
 ## Singapore rules and the disclaimer
 

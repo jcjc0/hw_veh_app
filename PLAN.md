@@ -47,7 +47,7 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`. 
                 lifeFromDate, lifeFromKm } ],             // optional: when a part with an expected life was fitted
   serviceLog: [ { id, vehicleId, serviceIds: [ … ], serviceId (= serviceIds[0] | null), date, odometer, cost, garage, note,
                   before: { [serviceId]: { lastDoneDate, lastDoneKm, lastDoneEstimated } } } ],
-  expenses: [ { id, vehicleId, type: "insurance" | "roadtax" | "coe" | "inspection" | "other",
+  expenses: [ { id, vehicleId, type: "insurance" | "roadtax" | "coe" | "inspection" | "parking" | "other",
                 date, amount, coversFrom, coversTo, note,
                 details: { … per type, see Ownership section } } ]
 }
@@ -81,13 +81,13 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`. 
 - **Estimated date for km-based items:** the remaining km ÷ average km per day, taken from the fuel and service odometer readings of the last 90 days (all readings when there are fewer than 3 in that window; no estimate with fewer than 2). That way "due in 1,200 km" can also say "about 3 weeks".
 - **Status:** **OK**, **Due soon** (within `warnDays`, default 30, or `warnKm`, default 1,000), or **Overdue**.
 
-**Yearly summary.** For each calendar year: totals for fuel, servicing (cost in `serviceLog`), insurance, road tax, COE (renewal payments), inspection fees and other, plus the grand total, km driven, litres, average efficiency and running cost per km. Payments count in the year they were **paid**, which is simple and matches what you actually spent. Their `coversFrom` / `coversTo` are used for renewal reminders. **COE depreciation** (see Ownership) is shown as a separate line beside the total rather than added in, because no cash is spent.
+**Yearly summary.** For each calendar year: totals for fuel, servicing (cost in `serviceLog`), insurance, road tax, COE (renewal payments), inspection fees, season parking and other, plus the grand total, km driven, litres, average efficiency and running cost per km. Payments count in the year they were **paid**, which is simple and matches what you actually spent. Their `coversFrom` / `coversTo` are used for renewal reminders. **COE depreciation** (see Ownership) is shown as a separate line beside the total rather than added in, because no cash is spent.
 
 **Renewal reminders.** COE expiry, road tax expiry, insurance expiry and the LTA inspection due date all appear next to the service warnings. Each one's lead time is set in the Ownership section.
 
 ## Features
 
-1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance and inspection dates that are due soon or overdue (amber / red), each linking to its entry. Below that, a small efficiency trend chart and the last 3 fill-ups. The efficiency delta ("4% better than usual") is worked out in the unit on show.
+1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance, inspection and season parking dates that are due soon or overdue (amber / red), each linking to its entry. Below that, a small efficiency trend chart and the last 3 fill-ups. The efficiency delta ("4% better than usual") is worked out in the unit on show.
 2. **Fuel log.** A form with date (defaults to today), odometer, litres, total cost, full tank (on by default), missed previous, and optional station and note. The price per litre is worked out and shown as you type. The table lists entries newest first, showing efficiency and cost per km for each full-to-full stretch. You can edit and delete entries, and deleting can be undone.
 3. **Fuel trends.** An SVG line chart of efficiency over time with the rolling average, plus a second chart of price per litre. Range buttons: 6 months, 1 year (default), all. The rolling average is worked out over the whole history and then cut to the range. Needs at least two full fills; until then it shows an empty state. Hovering or focusing a point shows its date and value.
 4. **Service schedule and log.**
@@ -97,8 +97,8 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`. 
    - The schedule is sorted by urgency (overdue, due soon, OK, then by due date). Each row shows the interval in use (and whether it is the normal or severe guideline, your manual figure or your own item), last done, next due by km and date, an estimated date for km-based items, the "not logged yet, confirm" prompt and any expected-life hint. Switched-off items sit in a collapsed "Switched off" group. Defaults can't be deleted, only switched off; custom items can. Editing a manual item offers "go back to the general guideline". "Log done" on a row opens the log form with that item ticked.
    - A "Next garage visit" box shows the first two grouped visits (`groupVisits`); everything already past due is merged into one "as soon as you can" visit.
    - An odometer reading for a visit must fit between the readings before and after it, and not be below the logbook's starting reading.
-5. **Ownership (car info, COE, road tax, insurance, other costs).** See "Ownership: COE, road tax, insurance and car info" below. It has a car-info card, a COE panel, a road tax panel, an insurance panel, and a list of other costs (parking season, ERP top-ups, car wash, accessories) entered with type, date and amount.
-6. **Yearly summary.** A year picker (this year plus every year with records, defaulting to this year). A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE, inspection and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km (without COE renewals, and with them). Shows the change against the previous year where there is one: the total's change as a percentage, but as an amount ("+S$3,293 on 2025") when the previous year is the part year the logbook started in (its first spending is after January) or the change is beyond ±200%, so a tiny first year doesn't give "+47,780%"; per category, the previous year's amount in its own column. COE depreciation is a separate non-cash note under the table. A year with no records shows an empty state.
+5. **Ownership (car info, COE, road tax, insurance, season parking, other costs).** See "Ownership: COE, road tax, insurance and car info" below. It has a car-info card, a COE panel, a road tax panel, an insurance panel, an inspection panel, a season parking panel, and a list of other costs (ERP top-ups, car wash, accessories) entered with type, date and amount.
+6. **Yearly summary.** A year picker (this year plus every year with records, defaulting to this year). A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE, inspection, season parking and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km (without COE renewals, and with them). Shows the change against the previous year where there is one: the total's change as a percentage, but as an amount ("+S$3,293 on 2025") when the previous year is the part year the logbook started in (its first spending is after January) or the change is beyond ±200%, so a tiny first year doesn't give "+47,780%"; per category, the previous year's amount in its own column. COE depreciation is a separate non-cash note under the table. A year with no records shows an empty state.
 7. **Vehicles and settings.** Add, edit or remove a vehicle (removing asks first, takes its records with it, and can be undone). Editing the engine or timing drive adds default schedule items that now apply and drops untouched defaults that no longer do; changing "short trips / heavy traffic" switches default items between the normal and severe intervals (manual and custom items are kept); changing the start odometer or purchase date moves items not yet logged with it. Choose the currency symbol, efficiency unit and warning thresholds. **Backup:** export downloads `vehicle-logbook-YYYY-MM-DD.json`. Import checks the file, asks before replacing your data, and can be undone. A CSV export of the fuel log (active vehicle, with both L/100 km and km/L per stretch) is on the Fuel tab and in the Garage.
 8. **Two-tab sync.** The `storage` event reloads the data and redraws, so two open tabs don't overwrite each other.
 9. **Input checks.** Numbers must be positive. An odometer reading has to fit between the readings before and after it in date order. Fill-up and purchase dates can't be in the future, and a vehicle's starting odometer can't be above its lowest logged reading. Clear inline messages explain what is wrong, and nothing is saved until the form is valid.
@@ -215,9 +215,18 @@ Shown like a magazine "spec sheet" box:
 - **Reminder** 3 months before it's due, when LTA sends its notice. The app also warns that an inspection done more than 3 months before the due date doesn't count for road tax renewal.
 - **Logging an inspection** (date, centre, fee, pass / fail) saves it as an expense with `type: "inspection"` and moves the due date forward (a fail does not).
 
+### Season parking
+
+- **A pass per car park:** each paid period is an expense with `type: "parking"`, `coversFrom` / `coversTo` and `details: { carpark, operator: "HDB" | "URA" | "Condo" | "Office" | "Private" | "Other", months: 1 | 3 | 6 | 12, giro, ended }`. Periods are grouped into passes by car park name, ignoring case (`Model.parkingPasses`), so a home and an office pass are tracked side by side.
+- **Each pass shows** the car park, operator, how often it's paid, the cost per month, and "Paid until <date>" with a status chip. The panel heads with the total per month across all live passes.
+- **Reminder:** "Due soon" 14 days before the period ends (`SG_RULES.reminders.parkingDays`), shown in the Overview "Coming up" panel and the Ownership status row. A pass **paid by GIRO** renews by itself, so it only shows up once it has lapsed (the reader logs each deduction).
+- **Renew** opens the form pre-filled with the same car park, operator, period, amount and GIRO setting, starting the day after the last period ended. **Stop tracking** marks the latest period `ended` (undoable), which switches the pass "off" so it stops reminding; **Resume** undoes that.
+- Payments table, newest first, with edit and delete (undoable). Season parking is its own **Season parking** category in Year in Review.
+- Costs saved before this panel existed under Other costs → "Parking season" keep that label and stay in Other.
+
 ### Other costs
 
-- Type (parking season, ERP top-up, car wash, accessories, repairs, tyres, fines, other), date, amount and a description, listed by year with a yearly subtotal. Saved as `type: "other"`, `details: { category }`.
+- Type (ERP top-up, one-off parking, car wash, accessories, repairs, tyres, fines, other), date, amount and a description, listed by year with a yearly subtotal. Saved as `type: "other"`, `details: { category }`.
 - The tab ends with "Rules as of <date>, check OneMotoring" and links to the LTA pages in Sources (opening in a new tab).
 - Overview "Coming up" links for ownership items go to `#ownership/<kind>/<id>` (COE and inspection both carry the vehicle id); the panel, and the record's row where there is one, is highlighted and scrolled into view. Service links go to `#service/<serviceId>`. Keyboard focus moves to the highlighted entry (or to the tab's panel when a link switches tabs without one), so it never stays on a control in a hidden tab.
 
@@ -225,7 +234,8 @@ Shown like a magazine "spec sheet" box:
 
 ## Look: magazine style
 
-- **Layout:** a full-height **side tab rail** on the left. Each tab is a section of the "magazine": **01 Overview, 02 Fuel, 03 Trends, 04 Service, 05 Ownership** (car info, COE, road tax, insurance, inspection, other costs), **06 Year in Review, 07 Garage** (vehicles and settings). The open tab sits flush with the page, like a printed index tab. Each tab has a number and a short title ("02 Fuel"), set vertically or as a compact label.
+- **Layout:** a full-height **side tab rail on the right**, like the index tabs on a book's fore-edge. Each tab is a section of the "magazine": **01 Overview, 02 Fuel, 03 Trends, 04 Service, 05 Ownership** (car info, COE, road tax, insurance, inspection, season parking, other costs), **06 Year in Review, 07 Garage** (vehicles and settings). The open tab sits flush with the page, like a printed index tab. Each tab has a number and a short title ("02 Fuel"), set vertically or as a compact label.
+- **Page flip:** changing tabs turns the page like a book, with the spine on the left. Going to a later tab, the old page lifts and turns over to the left, revealing the new one; going to an earlier tab, the new page turns back in from the left over the old one. It takes 0.65 s, with a soft shadow on the curling page. Only the part of the page on screen turns (the flip is clipped below the masthead). It is drawn with inert, id-free copies of the two pages, so the real page underneath is live straight away and focus and deep links are unaffected; a new click during a flip finishes it at once. No flip on first load, in a background tab, or with `prefers-reduced-motion` (the plain fade is used instead).
 - **Masthead** across the top of the content: the magazine-style title "THE LOGBOOK", an issue line ("Issue · December 2026 · Toyota Corolla"), and the vehicle picker.
 - **Typography:** big serif headlines, small-caps section kickers ("FUEL ECONOMY"), a drop cap on each section's opening line, thin rules between columns, and big "pull-quote" numbers for the key stats (e.g. **6.4** L/100 km).
 - **Grid:** content in 2 or 3 columns on wide screens, so cards and tables read like magazine columns. Tables are set in tabular figures.
@@ -263,7 +273,7 @@ Shown like a magazine "spec sheet" box:
 3. Fuel log form and table, then efficiency and cost-per-km calculations.
 4. Trends charts.
 5. Service schedule, service log and due status, plus the Overview "Coming up" panel.
-6. Ownership: car info card, COE panel (countdown, renewal cost, paper value), road tax with its checklist, insurance, inspection, other costs, and all their reminders.
+6. Ownership: car info card, COE panel (countdown, renewal cost, paper value), road tax with its checklist, insurance, inspection, season parking, other costs, and all their reminders.
 7. Yearly summary with the stacked chart.
 8. Backup export/import, two-tab sync, dark theme, narrow-screen layout and accessibility polish.
 
