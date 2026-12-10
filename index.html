@@ -969,6 +969,90 @@ img, svg { max-width: 100%; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: .3rem var(--space-4); margin: 0 0 var(--space-4); font-size: var(--fs-sm); }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
+
+/* --- Service, Ownership, Year in Review --- */
+.card.is-highlight, .spec-sheet.is-highlight { box-shadow: 0 0 0 2px var(--accent); }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3) var(--space-5); }
+.sched-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.sched-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  border-left: 3px solid transparent;
+}
+.sched-item.is-overdue { border-left-color: var(--overdue); }
+.sched-item.is-soon { border-left-color: var(--soon); }
+.sched-item.is-off { color: var(--muted); }
+.sched-item.is-highlight { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.sched-main { display: grid; gap: .2rem; min-width: 0; }
+.sched-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.sched-name { margin: 0; font-size: 1.1rem; }
+.sched-side { display: grid; justify-items: end; align-content: start; gap: var(--space-2); }
+.sched-side .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+.sched-confirm { color: var(--soon); font-weight: 600; }
+.life-hint { font-style: italic; font-family: var(--serif); color: var(--ink-2); }
+.chip.src-manual { color: var(--ink); border-color: var(--ink); }
+.chip.src-custom { color: var(--accent); border-color: currentColor; }
+.sched-off { margin-top: var(--space-2); }
+.about, .sched-off { border-top: 1px solid var(--ink); padding-top: var(--space-3); }
+.about > summary, .sched-off > summary {
+  cursor: pointer;
+  font: 700 var(--fs-sm)/1.3 var(--sans);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.about > summary:hover, .sched-off > summary:hover { color: var(--accent); }
+.about[open] > summary, .sched-off[open] > summary { margin-bottom: var(--space-3); }
+.about .stack { max-width: 72ch; }
+.visit-when { font: 700 1.25rem/1.25 var(--serif); }
+.visit-note { margin-top: var(--space-3); }
+
+.status-row { list-style: none; margin: 0; padding: var(--space-3) 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) var(--space-5);
+  border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.status-cell { display: grid; gap: .3rem; justify-items: start; min-width: 0; }
+.status-link { text-decoration: none; }
+.status-link:hover .chip { text-decoration: underline; }
+.own-top { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+.own-card { display: grid; gap: var(--space-4); align-content: start; }
+.own-card > .card-head { margin-bottom: 0; }
+.own-sub { margin: var(--space-2) 0 0; font: 700 var(--fs-sm)/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.spec-sheet h3.spec-title { font: 700 var(--fs-sm)/1.2 var(--sans); letter-spacing: .14em; }
+.spec-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: .7rem .9rem .9rem; border-top: 1px solid var(--rule); }
+.inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.inline-form .field { flex: 1 1 14rem; }
+.inline-form .btn { margin-bottom: 1.4rem; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.check-item { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: var(--space-2); align-items: start; font-size: var(--fs-sm); }
+.check-glyph { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; border: 1.5px solid currentColor; border-radius: 50%; font-weight: 800; font-size: .8rem; line-height: 1; }
+.check-item.is-ok .check-glyph { color: var(--ok); }
+.check-item.is-bad .check-glyph { color: var(--overdue); border-radius: 2px; }
+.check-item.is-na .check-glyph { color: var(--muted); border-style: dashed; }
+.check-item .field.check > label { font-weight: 700; }
+.spark-pair { gap: var(--space-2) var(--space-5); }
+.chart-svg .x-marker line { stroke: var(--accent); stroke-width: 1.25; stroke-dasharray: 3 3; }
+.chart-svg .x-marker circle { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
+.chart-svg .x-marker text { fill: var(--accent); font-weight: 700; }
+.own-footer { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 3px solid var(--ink); color: var(--ink-2); }
+.own-footer ul { gap: var(--space-1) var(--space-4); }
+
+.year-picker select { max-width: 12rem; }
+.table .cat-cell { font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); color: var(--ink); border-bottom: 1px solid var(--rule); padding: .6rem .65rem; }
+.cat-cell .sw { margin-right: .5rem; vertical-align: baseline; }
+.share-cell { position: relative; min-width: 5.5rem; }
+.share-bar { position: absolute; left: 0; bottom: 0; height: 3px; opacity: .8; }
+
+@media (max-width: 1100px) {
+  .own-top { grid-template-columns: minmax(0, 1fr); }
+  .status-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .sched-item { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
+  .sched-side { justify-items: start; grid-auto-flow: row; }
+  .sched-side .row-actions { justify-content: flex-start; }
+}
 </style>
 </head>
 <body>
@@ -2888,7 +2972,8 @@ App.openForm = function (title, formEl, { submitLabel = 'Save', cancelLabel = 'C
     }, opt);
     form.addEventListener('click', e => { if (e.target.closest('[data-cancel]')) finish({ action: 'cancel' }); }, opt);
     $('#form-dialog-close').addEventListener('click', () => finish({ action: 'cancel' }), opt);
-    dlg.addEventListener('close', () => finish({ action: 'cancel' }), opt);
+    // A late "close" from the previous form must not cancel this one (the dialog is open again by then).
+    dlg.addEventListener('close', () => { if (!dlg.open) finish({ action: 'cancel' }); }, opt);
     dlg.showModal();
     const first = form.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
     (first || form.querySelector('button[type=submit]')).focus();
@@ -3083,7 +3168,8 @@ const Charts = (() => {
 
   /* -----------------------------------------------------------------
      Charts.line({ series: [{ name, points: [{ x: 'YYYY-MM-DD', y }], colour, dashed }],
-                   yLabel, height, title, unit, yMin, yMax, yFormat, tipFormat, summary, legend, emptyText })
+                   yLabel, height, title, unit, yMin, yMax, yFormat, tipFormat, summary, legend, emptyText,
+                   markers: [{ x: 'YYYY-MM-DD', y?, label? }] })   markers = fixed vertical lines (e.g. "Today")
      -> <figure class="chart">
      ----------------------------------------------------------------- */
   function line(opts = {}) {
@@ -3173,13 +3259,24 @@ const Charts = (() => {
         return s('g', null, path, dots);
       });
 
+      // Fixed vertical markers, e.g. { x: today, y: value, label: 'Today' } (outside the x range: skipped).
+      const fixed = (opts.markers || []).map(m => {
+        const d = dayNum(m.x);
+        if (!isFinite(d) || d < d0 || d > d1) return null;
+        const x = X(d), right = x > W - 70;
+        return s('g', { class: 'x-marker' },
+          s('line', { x1: x, x2: x, y1: pad.t, y2: pad.t + ph }),
+          m.y != null && isFinite(+m.y) ? s('circle', { cx: x, cy: Y(+m.y), r: 4.5 }) : null,
+          m.label ? s('text', { x: right ? x - 5 : x + 5, y: pad.t + 10, 'text-anchor': right ? 'end' : 'start' }, m.label) : null);
+      });
+
       const markerLine = s('line', { class: 'marker-line', y1: pad.t, y2: pad.t + ph });
       const markerDots = S.map(se => s('circle', { class: 'marker-dot', r: 5, style: { fill: se.colour } }));
       geo.marker = s('g', { class: 'marker', visibility: 'hidden' }, markerLine, markerDots);
       geo.markerLine = markerLine;
       geo.markerDots = markerDots;
 
-      svg.replaceChildren(s('title', null, title || yLabel || 'Line chart'), grid, xAxis, yTitle, ...lines, geo.marker);
+      svg.replaceChildren(s('title', null, title || yLabel || 'Line chart'), grid, xAxis, yTitle, ...lines, ...fixed, geo.marker);
       ui.reset();
     }
 
@@ -3397,7 +3494,8 @@ window.Charts = Charts;
 function startShell() {
   applyTheme(readThemePref());
   syncOrientation();
-  setIssueLine('');
+  // Keep the vehicle a later script may already have put in the picker.
+  setIssueLine(picker.value && picker.selectedOptions[0] ? picker.selectedOptions[0].textContent : '');
   Router.started = true;
   const r = Router.parse();
   activate(r.tab, r.sub);
@@ -3959,7 +4057,9 @@ App.registerView('overview', function renderOverview(body) {
     due.length
       ? h('ul', { class: 'list-ruled' }, due.map(item => h('li', { class: 'split' },
         h('span', null,
-          h('button', { type: 'button', class: 'btn btn-link coming-link', onClick: () => App.go(item.tab, item.id) }, item.label),
+          // Ownership items go to "#ownership/<kind>/<id>": COE and inspection both carry the vehicle id.
+          h('button', { type: 'button', class: 'btn btn-link coming-link',
+            onClick: () => App.go(item.tab, item.tab === 'ownership' ? `${item.kind}/${item.id}` : item.id) }, item.label),
           h('br'), h('span', { class: 'muted small' }, dueText(item))),
         App.chip(item.status))))
       : h('p', { class: 'muted m-0' }, `Nothing due in the next ${plural(settings.warnDays, 'day')} or ${fmtNum(settings.warnKm)} km.`),
@@ -4219,6 +4319,1239 @@ Store.load();
 App.config.currency = Store.settings.currency;
 App.setVehicles(Store.vehicles().map(v => ({ id: v.id, name: v.name })), Store.vehicleId());
 App.onVehicleChange(id => Store.setActiveVehicle(id));
+
+/* =====================================================================
+   VIEWS 8 · SHARED (Service, Ownership, Year)  relative dates, row actions, expenses
+   ===================================================================== */
+/** relDays(45) -> "in 6 weeks"; relDays(-3) -> "3 days ago"; 0 -> "today". */
+function relDays(n) {
+  if (n == null || !isFinite(n)) return '';
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  const a = Math.abs(n);
+  const t = a < 14 ? plural(a, 'day') : a < 61 ? plural(Math.round(a / 7), 'week')
+    : a < 730 ? plural(Math.round(a / 30.44), 'month') : `${fmtNum(a / 365.25, 1)} years`;
+  return n > 0 ? `in ${t}` : `${t} ago`;
+}
+
+/** Scroll a highlighted entry into view once the tab has been drawn. */
+function revealHighlight(el) {
+  if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'center' }));
+}
+
+/** Edit / Delete buttons for a table row, with accessible names and focus keys. */
+function rowActions(key, label, onEdit, onDelete) {
+  return h('div', { class: 'row-actions' },
+    onEdit ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: key + '-edit' }, 'aria-label': `Edit ${label}`, onClick: onEdit }, 'Edit') : null,
+    onDelete ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: key + '-del' }, 'aria-label': `Delete ${label}`, onClick: onDelete }, 'Delete') : null);
+}
+
+/** Keep one form field in step with others (e.g. "to" from "from" + months) until the reader edits it. */
+function autoField(form, name, compute, watch, { touched = false } = {}) {
+  const el = form.elements[name];
+  el.addEventListener('input', () => { touched = true; });
+  form.addEventListener('input', e => {
+    if (touched || !watch.includes(e.target.name)) return;
+    const val = compute(App.formData(form));
+    if (val != null) el.value = val;
+  });
+}
+
+/** Add (rec = null) or update an expense record. */
+function saveExpense(rec, entry, opts) {
+  const ok = Store.update(d => {
+    if (!rec) { d.expenses.push(Object.assign({ id: Model.newId() }, entry)); return true; }
+    const i = d.expenses.findIndex(x => x.id === rec.id);
+    if (i < 0) return false;
+    d.expenses[i] = Object.assign({}, d.expenses[i], entry, { details: Object.assign({}, d.expenses[i].details, entry.details) });
+    return true;
+  }, opts);
+  if (ok === false) App.toast('That record was deleted in another tab, so the change was not saved.');
+  return ok;
+}
+
+function deleteExpense(rec, what, focus) {
+  Store.update(d => { d.expenses = d.expenses.filter(x => x.id !== rec.id); }, { undo: `${what} deleted.`, focus });
+}
+
+const notFuture = d => (d && d > App.today() ? 'The date can\'t be in the future.' : '');
+const periodText = (from, to) => (from && to ? `${fmtDate(from)} – ${fmtDate(to)}` : '—');
+
+/* =====================================================================
+   VIEWS 9 · 04 SERVICE  schedule, log a visit, history, next visit
+   ===================================================================== */
+const KIND_LABELS = { replace: 'Replace', inspect: 'Inspect' };
+const SOURCE_LABELS = { default: 'Default', manual: 'Manual', custom: 'Custom' };
+const URGENCY = { overdue: 0, soon: 1, ok: 2, off: 3 };
+let serviceOffOpen = false;   // the "Switched off" group stays open across redraws once opened
+
+const templateOf = s => (s && s.templateId ? Model.DEFAULT_SCHEDULE.find(t => t.templateId === s.templateId) || null : null);
+
+function intervalText(s) {
+  const parts = [];
+  if (s.intervalKm) parts.push(fmtNum(s.intervalKm) + ' km');
+  if (s.intervalMonths) parts.push(plural(s.intervalMonths, 'month'));
+  return parts.length ? 'Every ' + parts.join(' or ') : 'No interval set';
+}
+function intervalBasis(s, v) {
+  if (s.source === 'manual') return 'your owner\'s-manual figure';
+  if (s.source === 'custom') return 'your own item';
+  return v.usage === 'severe' ? 'severe-use guideline' : 'normal-use guideline';
+}
+function templateIntervalText(tpl) {
+  const f = iv => [iv.km ? fmtNum(iv.km) + ' km' : null, iv.months ? plural(iv.months, 'month') : null].filter(Boolean).join(' / ') || '—';
+  return `Normal ${f(tpl.normal)}; severe ${f(tpl.severe)}`;
+}
+
+function serviceContext() {
+  const data = Store.data, v = Store.vehicle(), today = App.today();
+  const odo = Model.currentOdometer(data, v.id);
+  const rate = Model.kmPerDay(data, v.id, today);
+  const items = Model.servicesFor(data, v.id)
+    .map(s => ({ s, st: Model.serviceStatus(s, odo, rate, today, data.settings, v) }));
+  return { data, v, today, odo, rate, items };
+}
+
+function byUrgency(a, b) {
+  const r = URGENCY[a.st.status] - URGENCY[b.st.status];
+  if (r) return r;
+  const da = a.st.nextDate, db = b.st.nextDate;
+  if (da && db && da !== db) return da < db ? -1 : 1;
+  if (da && !db) return -1;
+  if (!da && db) return 1;
+  return (a.st.remainingKm ?? Infinity) - (b.st.remainingKm ?? Infinity);
+}
+
+function dueLine(st) {
+  const bits = [];
+  if (st.dueKm != null) {
+    bits.push(st.remainingKm != null && st.remainingKm < 0
+      ? `was due at ${fmtNum(st.dueKm)} km (${fmtNum(-st.remainingKm)} km ago)`
+      : `at ${fmtNum(st.dueKm)} km` + (st.remainingKm != null ? ` (${fmtNum(st.remainingKm)} km to go)` : ''));
+  }
+  if (st.dueDate) {
+    bits.push(st.remainingDays < 0 ? `was due ${fmtDate(st.dueDate)}` : `by ${fmtDate(st.dueDate)} (${relDays(st.remainingDays)})`);
+  }
+  return bits.length ? 'Next: ' + bits.join(', or ') + '.' : 'No due point: give it an interval.';
+}
+
+/** Undo what a deleted / edited log entry did to its schedule items. `logs` = the log without that entry. */
+function unapplyLog(services, logs, old) {
+  const ids = new Set(old.serviceIds || []);
+  return services.map(s => {
+    if (!ids.has(s.id) || s.lastDoneDate !== old.date || s.lastDoneKm !== old.odometer) return s;   // moved on since
+    const prev = old.before && old.before[s.id] ? old.before[s.id] : null;
+    const later = logs.filter(l => l.vehicleId === s.vehicleId && (l.serviceIds || []).includes(s.id))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.odometer - b.odometer)).pop();
+    let next = prev;
+    if (later && (!prev || !prev.lastDoneDate || later.date >= prev.lastDoneDate)) {
+      next = { lastDoneDate: later.date, lastDoneKm: later.odometer, lastDoneEstimated: false };
+    }
+    return next ? Object.assign({}, s, next) : s;
+  });
+}
+function lastDoneSnapshot(services, ids) {
+  const out = {};
+  for (const s of services) {
+    if (ids.includes(s.id)) out[s.id] = { lastDoneDate: s.lastDoneDate, lastDoneKm: s.lastDoneKm, lastDoneEstimated: s.lastDoneEstimated };
+  }
+  return out;
+}
+
+/** An odometer reading for a service visit must fit between the readings before and after it. */
+function serviceOdoError(v, date, odo, excludeId) {
+  if (odo == null || !date) return '';
+  const rs = Model.fuelFor(Store.data, v.id).concat(Model.serviceLogFor(Store.data, v.id).filter(r => r.id !== excludeId));
+  let lo = null, hi = null;
+  for (const r of rs) {
+    if (r.date < date && (!lo || r.odometer > lo.odometer)) lo = r;
+    if (r.date > date && (!hi || r.odometer < hi.odometer)) hi = r;
+  }
+  if (lo && odo < lo.odometer) return `Lower than the ${fmtNum(lo.odometer)} km logged on ${fmtDate(lo.date)}.`;
+  if (hi && odo > hi.odometer) return `Higher than the ${fmtNum(hi.odometer)} km logged later, on ${fmtDate(hi.date)}.`;
+  return '';
+}
+
+function openServiceLogForm(rec, preselect = []) {
+  const ctx = serviceContext(), { v, odo } = ctx;
+  const editing = !!rec;
+  const ticked = new Set(rec ? rec.serviceIds : preselect);
+  const list = ctx.items.filter(i => i.s.enabled !== false || ticked.has(i.s.id)).sort(byUrgency);
+  const statusHint = { overdue: 'Overdue', soon: 'Due soon' };
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : App.today(), required: true, attrs: { max: App.today() } }),
+      field({ label: 'Odometer', name: 'odometer', type: 'number', value: rec ? rec.odometer : odo, required: true, suffix: 'km',
+        attrs: { min: 0 }, hint: `Latest reading ${fmtNum(odo)} km.` }),
+      field({ label: 'Cost', name: 'cost', type: 'number', value: rec ? rec.cost : '', suffix: App.config.currency, attrs: { min: 0 }, hint: 'The whole bill. Optional.' }),
+      field({ label: 'Garage', name: 'garage', value: rec ? rec.garage : '', attrs: { maxlength: 80 }, hint: 'Optional.' })),
+    h('fieldset', { class: 'fieldset' },
+      h('legend', { class: 'label' }, 'Done on this visit'),
+      h('p', { class: 'field-hint' }, 'Ticked items move forward to this date and odometer reading. Leave all unticked for a repair that is not on the schedule.'),
+      list.length
+        ? h('div', { class: 'check-grid' }, list.map(({ s, st }) => field({
+          label: s.name, name: 'svc-' + s.id, type: 'checkbox', value: ticked.has(s.id),
+          hint: [statusHint[st.status], s.enabled === false ? 'Switched off' : null].filter(Boolean).join(' · ') || null })))
+        : h('p', { class: 'muted small m-0' }, 'The schedule is empty.')),
+    field({ label: 'Note', name: 'note', type: 'textarea', value: rec ? rec.note : '', attrs: { maxlength: 300 }, hint: 'Optional, e.g. parts used or the next thing the mechanic flagged.' }));
+
+  App.openForm(editing ? 'Edit service visit' : 'Log a service', form, {
+    kicker: 'Service', submitLabel: editing ? 'Save changes' : 'Save visit',
+    validate: d => ({
+      date: notFuture(d.date),
+      odometer: d.odometer != null && d.odometer < v.startOdometer
+        ? `Below the logbook's starting reading of ${fmtNum(v.startOdometer)} km. Use "Edit" on a schedule item to record older work.`
+        : serviceOdoError(v, d.date, d.odometer, rec && rec.id),
+      cost: d.cost != null && d.cost < 0 ? 'The cost can\'t be negative.' : '',
+    }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    const ids = list.filter(i => d['svc-' + i.s.id]).map(i => i.s.id);
+    const entry = { vehicleId: v.id, date: d.date, odometer: d.odometer, cost: d.cost || 0, garage: d.garage, note: d.note, serviceIds: ids };
+    const ok = Store.update(data => {
+      let services = data.services;
+      if (editing) {
+        const i = data.serviceLog.findIndex(x => x.id === rec.id);
+        if (i < 0) return false;
+        const old = data.serviceLog[i];
+        data.serviceLog.splice(i, 1);
+        services = unapplyLog(services, data.serviceLog, old);
+        entry.id = old.id;
+      } else {
+        entry.id = Model.newId();
+      }
+      entry.before = lastDoneSnapshot(services, ids);
+      data.services = Model.applyServiceLog(services, entry);
+      data.serviceLog.push(entry);
+      return true;
+    }, {
+      undo: editing ? `Service visit on ${fmtDate(d.date)} updated.`
+        : `Service logged${ids.length ? `: ${plural(ids.length, 'item')} moved forward` : ''}.`,
+      focus: 'svc-log-add',
+    });
+    if (ok === false) App.toast('That visit was deleted in another tab, so the change was not saved.');
+  });
+}
+
+function deleteServiceLog(rec) {
+  Store.update(d => {
+    const old = d.serviceLog.find(x => x.id === rec.id);
+    if (!old) return false;
+    d.serviceLog = d.serviceLog.filter(x => x.id !== rec.id);
+    d.services = unapplyLog(d.services, d.serviceLog, old);
+    return true;
+  }, { undo: `Service visit on ${fmtDate(rec.date)} deleted.`, focus: 'svc-log-add' });
+}
+
+function openServiceItemForm(s, { confirm = false } = {}) {
+  const v = Store.vehicle(), today = App.today();
+  const odo = Model.currentOdometer(Store.data, v.id);
+  const isNew = !s;
+  const custom = isNew || s.source === 'custom';
+  const tpl = templateOf(s);
+  const hasLife = tpl && (tpl.expectedLifeKm || tpl.expectedLifeMonths);
+  const form = h('form', null,
+    custom
+      ? h('div', { class: 'form-grid' },
+        field({ label: 'Name', name: 'name', value: s ? s.name : '', required: true, attrs: { maxlength: 60 }, hint: 'e.g. "Aircon servicing" or "Diff oil".' }),
+        field({ label: 'Kind', name: 'kind', type: 'select', value: s ? s.kind : 'replace',
+          options: [{ value: 'replace', label: 'Replace (a part or fluid)' }, { value: 'inspect', label: 'Inspect (a check)' }] }))
+      : h('p', { class: 'm-0' }, h('strong', null, s.name), h('span', { class: 'muted' }, ` · ${KIND_LABELS[s.kind].toLowerCase()}`)),
+    h('div', { class: 'form-grid' },
+      field({ label: 'Every', name: 'intervalKm', type: 'number', value: s ? s.intervalKm : '', suffix: 'km', attrs: { min: 1, step: 1 } }),
+      field({ label: 'Or every', name: 'intervalMonths', type: 'number', value: s ? s.intervalMonths : '', suffix: 'months', attrs: { min: 1, step: 1 } })),
+    h('p', { class: 'field-hint' }, tpl
+      ? `General guideline: ${templateIntervalText(tpl)}. Changing the figures marks the item "Manual", and later default updates leave it alone.`
+      : 'Whichever comes first. Fill in one or both.'),
+    s && s.source === 'manual' && tpl
+      ? field({ label: 'Go back to the general guideline', name: 'resetDefault', type: 'checkbox', value: false,
+        hint: `Uses the ${v.usage === 'severe' ? 'severe' : 'normal'}-use figure again and marks the item "Default".` })
+      : null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Last done on', name: 'lastDoneDate', type: 'date', value: s ? s.lastDoneDate : '', attrs: { max: today } }),
+      field({ label: 'Last done at', name: 'lastDoneKm', type: 'number', value: s ? s.lastDoneKm : '', suffix: 'km', attrs: { min: 0 } })),
+    s && s.lastDoneEstimated
+      ? field({ label: 'This is when it was really last done', name: 'confirmed', type: 'checkbox', value: confirm,
+        hint: 'Clears the "not logged yet" flag. Changing the date or km does this too.' })
+      : (isNew ? h('p', { class: 'field-hint' }, 'Leave "last done" empty if you don\'t know: the item then counts from the start of the logbook and is marked "not logged yet".') : null),
+    hasLife
+      ? h('div', { class: 'form-grid' },
+        field({ label: 'Part fitted on', name: 'lifeFromDate', type: 'date', value: s.lifeFromDate || '', attrs: { max: today } }),
+        field({ label: 'Part fitted at', name: 'lifeFromKm', type: 'number', value: s.lifeFromKm ?? '', suffix: 'km', attrs: { min: 0 },
+          hint: 'Optional. The "approaching typical life" hint counts from here instead of from the start of the logbook.' }))
+      : null,
+    field({ label: 'Note', name: 'note', type: 'textarea', value: s ? s.note : '', attrs: { maxlength: 300 } }));
+
+  App.openForm(isNew ? 'Add a schedule item' : `Edit ${s.name}`, form, {
+    kicker: 'Service schedule', submitLabel: isNew ? 'Add item' : 'Save changes',
+    validate: d => ({
+      intervalKm: !d.resetDefault && d.intervalKm == null && d.intervalMonths == null ? 'Give an interval in km, months or both.' : '',
+      lastDoneDate: notFuture(d.lastDoneDate),
+      lastDoneKm: d.lastDoneKm != null && d.lastDoneKm > odo
+        ? `Above the latest odometer reading, ${fmtNum(odo)} km. Log a fill-up with today's reading first.` : '',
+      lifeFromDate: notFuture(d.lifeFromDate),
+    }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    const same = (a, b) => (a ?? null) === (b ?? null);
+    const ok = Store.update(data => {
+      if (isNew) {
+        const known = !!d.lastDoneDate || d.lastDoneKm != null;
+        data.services.push({
+          id: Model.newId(), vehicleId: v.id, templateId: null, name: d.name, kind: d.kind,
+          intervalKm: d.intervalKm, intervalMonths: d.intervalMonths, source: 'custom',
+          lastDoneDate: d.lastDoneDate || v.purchaseDate || today,
+          lastDoneKm: d.lastDoneKm ?? v.startOdometer,
+          lastDoneEstimated: !known, enabled: true, note: d.note,
+        });
+        return true;
+      }
+      const x = data.services.find(y => y.id === s.id);
+      if (!x) return false;
+      const intervalChanged = !same(x.intervalKm, d.intervalKm) || !same(x.intervalMonths, d.intervalMonths);
+      const lastChanged = (d.lastDoneDate && d.lastDoneDate !== x.lastDoneDate) || (d.lastDoneKm != null && d.lastDoneKm !== x.lastDoneKm);
+      if (custom) Object.assign(x, { name: d.name, kind: d.kind });
+      Object.assign(x, {
+        intervalKm: d.intervalKm, intervalMonths: d.intervalMonths, note: d.note,
+        lastDoneDate: d.lastDoneDate || x.lastDoneDate, lastDoneKm: d.lastDoneKm ?? x.lastDoneKm,
+      });
+      if (d.resetDefault && tpl) {
+        const iv = v.usage === 'severe' ? tpl.severe : tpl.normal;
+        Object.assign(x, { source: 'default', intervalKm: iv.km, intervalMonths: iv.months });
+      } else if (intervalChanged && x.source === 'default') {
+        x.source = 'manual';
+      }
+      if (lastChanged || d.confirmed) x.lastDoneEstimated = false;
+      if (hasLife) Object.assign(x, { lifeFromDate: d.lifeFromDate || null, lifeFromKm: d.lifeFromKm });
+      return true;
+    }, { undo: isNew ? `${d.name} added to the schedule.` : `${s.name} updated.`, focus: isNew ? 'svc-item-add' : 'svc-edit-' + s.id });
+    if (ok === false) App.toast('That item was deleted in another tab, so the change was not saved.');
+  });
+}
+
+function toggleServiceItem(s) {
+  if (s.enabled !== false) serviceOffOpen = true;   // keep the moved item (and its button) in view
+  Store.update(d => {
+    const x = d.services.find(y => y.id === s.id);
+    if (!x) return false;
+    x.enabled = x.enabled === false;
+    return true;
+  }, { undo: `${s.name} switched ${s.enabled === false ? 'on' : 'off'}.`, focus: 'svc-toggle-' + s.id });
+}
+
+function deleteServiceItem(s) {
+  Store.update(d => { d.services = d.services.filter(x => x.id !== s.id); },
+    { undo: `${s.name} removed from the schedule.`, focus: 'svc-item-add' });
+}
+
+function serviceItemEl({ s, st }, v, sub) {
+  const last = s.lastDoneDate
+    ? fmtDate(s.lastDoneDate) + (s.lastDoneKm != null ? ` at ${fmtNum(s.lastDoneKm)} km` : '')
+    : 'Not recorded';
+  const off = st.status === 'off';
+  return h('li', { class: ['sched-item', 'is-' + st.status, sub === s.id && 'is-highlight'], id: 'svc-item-' + s.id },
+    h('div', { class: 'sched-main' },
+      h('div', { class: 'sched-head' },
+        h('h4', { class: 'sched-name' }, s.name),
+        h('span', { class: 'row-tags' },
+          App.chip('tag', KIND_LABELS[s.kind]),
+          h('span', { class: ['chip', 'tag', 'src-' + s.source], title: s.source === 'default' ? 'General guideline' : null }, SOURCE_LABELS[s.source]))),
+      h('p', { class: 'small m-0' }, h('strong', null, intervalText(s)), h('span', { class: 'muted' }, ` · ${intervalBasis(s, v)}`)),
+      h('p', { class: 'small m-0' }, h('span', { class: 'muted' }, 'Last done '), last),
+      s.lastDoneEstimated
+        ? h('p', { class: 'small m-0 sched-confirm' }, 'Not logged yet. Counted from the start of the logbook. ',
+          h('button', { type: 'button', class: 'btn btn-link', dataset: { focusKey: 'svc-confirm-' + s.id },
+            'aria-label': `Confirm when ${s.name} was last done`, onClick: () => openServiceItemForm(s, { confirm: true }) }, 'Confirm when it was last done'))
+        : null,
+      off ? null : h('p', { class: 'small m-0' }, dueLine(st)),
+      !off && st.estDate && st.dueKm != null && st.remainingKm >= 0 && st.dueBy === 'km'
+        ? h('p', { class: 'small m-0 muted' }, `At your driving rate that's around ${fmtDate(st.estDate)} (${relDays(Model.daysBetween(App.today(), st.estDate))}).`)
+        : null,
+      st.lifeHint ? h('p', { class: 'small m-0 life-hint' }, `${st.lifeHint.message} About ${st.lifeHint.usedPct}% used.`) : null,
+      s.note ? h('p', { class: 'xs muted m-0' }, s.note) : null),
+    h('div', { class: 'sched-side' },
+      App.chip(st.status, off ? 'Switched off' : undefined),
+      h('div', { class: 'row-actions' },
+        off ? null : h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: 'svc-done-' + s.id },
+          'aria-label': `Log ${s.name} as done`, onClick: () => openServiceLogForm(null, [s.id]) }, 'Log done'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: 'svc-edit-' + s.id },
+          'aria-label': `Edit ${s.name}`, onClick: () => openServiceItemForm(s) }, 'Edit'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: 'svc-toggle-' + s.id },
+          'aria-label': `Switch ${s.name} ${off ? 'on' : 'off'}`, onClick: () => toggleServiceItem(s) }, off ? 'Switch on' : 'Switch off'),
+        s.source === 'custom' ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', dataset: { focusKey: 'svc-del-' + s.id },
+          'aria-label': `Delete ${s.name}`, onClick: () => deleteServiceItem(s) }, 'Delete') : null)));
+}
+
+function nextVisitCard(groups, today) {
+  // Everything already past due is one "as soon as you can" visit.
+  const past = groups.filter(g => g.date && g.date < today);
+  const visits = past.length > 1
+    ? [{ date: past[0].date, km: past[0].km, status: past.some(g => g.status === 'overdue') ? 'overdue' : 'soon', items: past.flatMap(g => g.items) },
+      ...groups.filter(g => !past.includes(g))]
+    : groups;
+  const cards = visits.slice(0, 2).map((g, k) => {
+    const when = g.date
+      ? (g.date < today ? 'as soon as you can' : `around ${fmtDate(g.date)} (${relDays(Model.daysBetween(today, g.date))})`)
+      : `at about ${fmtNum(g.km)} km`;
+    return h('div', { class: 'stack stack-sm' },
+      h('div', { class: 'split' },
+        h('p', { class: 'kicker plain m-0' }, k === 0 ? 'Next garage visit' : 'The one after'),
+        App.chip(g.status)),
+      h('p', { class: 'visit-when m-0' }, when[0].toUpperCase() + when.slice(1)),
+      h('p', { class: 'small m-0' }, g.items.map(i => i.name).join(', ') + '.'));
+  });
+  return h('div', { class: 'card card-accent' },
+    h('div', { class: 'grid grid-2 grid-ruled visit-grid' }, cards),
+    h('p', { class: 'muted small m-0 visit-note' }, 'Items due within the warning window of each other are grouped into one visit, to save a trip.'));
+}
+
+function aboutIntervals(v) {
+  return h('details', { class: 'about' },
+    h('summary', null, 'About these intervals'),
+    h('div', { class: 'stack stack-sm small' },
+      h('p', { class: 'm-0' }, 'The default intervals are ', h('strong', null, 'general guidelines'),
+        ', middle-of-the-range figures from published maintenance schedules and manufacturer manuals. ',
+        h('strong', null, 'Your owner\'s manual always wins:'), ' edit an item to enter its figure and it is marked "Manual"; later updates to the defaults never overwrite it.'),
+      h('p', { class: 'm-0' }, 'Driving in Singapore is mostly short trips in stop-and-go traffic and heat, which manufacturers class as ',
+        h('em', null, 'severe use'), '. So new cars start on the shorter severe-use figures. ',
+        v.usage === 'severe' ? `${v.name} is on the severe-use figures; ` : `${v.name} is on the normal figures; `,
+        'change "Mostly short trips / heavy traffic" in the ', h('button', { type: 'button', class: 'btn btn-link', onClick: () => App.go('garage') }, 'Garage'), ' to switch.'),
+      h('p', { class: 'm-0' }, '"Inspect" items are a check rather than a part swap. Pads, shocks, the battery and tyres are replaced by condition, so they show a soft "approaching typical life" note from 80% of their usual life. It never turns red: only an inspection can tell.'),
+      h('p', { class: 'm-0' }, 'An item not logged yet counts from the start of the logbook, so its first due date is a guess until you confirm when it was last done. Km-based items also get an estimated date from your driving rate over the last 90 days.')));
+}
+
+App.registerView('service', function renderService(body, { sub }) {
+  const ctx = serviceContext(), { data, v, today, odo, rate } = ctx;
+  const on = ctx.items.filter(i => i.st.status !== 'off').sort(byUrgency);
+  const off = ctx.items.filter(i => i.st.status === 'off').sort((a, b) => a.s.name.localeCompare(b.s.name));
+  const logs = Model.serviceLogFor(data, v.id).slice().reverse();
+  const count = st => on.filter(i => i.st.status === st).length;
+  const visits = Model.groupVisits(on.map(i => i.st), data.settings);
+
+  const tally = [count('overdue') && `${count('overdue')} overdue`, count('soon') && `${count('soon')} due soon`].filter(Boolean);
+  body.append(h('div', { class: 'split' },
+    h('p', { class: 'lede m-0' },
+      `${plural(on.length, 'item')} on ${v.name}'s schedule` + (tally.length ? `: ${tally.join(' and ')}. ` : ', none due yet. ') +
+      `Odometer ${fmtNum(odo)} km` + (rate ? `, about ${fmtNum(rate)} km a day.` : '.')),
+    h('div', { class: 'cluster' },
+      h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'svc-log-add' }, onClick: () => openServiceLogForm() }, '+ Log a service'),
+      h('button', { type: 'button', class: 'btn', dataset: { focusKey: 'svc-item-add' }, onClick: () => openServiceItemForm() }, '+ Add item'))));
+
+  if (visits.length) body.append(nextVisitCard(visits, today));
+
+  // Schedule
+  const schedule = h('section', { class: 'stack', 'aria-labelledby': 'svc-sched-h' },
+    h('div', { class: 'split' },
+      h('h3', { class: 'mb-0', id: 'svc-sched-h' }, 'The schedule'),
+      h('span', { class: 'muted small' }, 'Most urgent first')),
+    on.length
+      ? h('ul', { class: 'sched-list' }, on.map(i => serviceItemEl(i, v, sub)))
+      : App.empty('Every item is switched off. Switch one on below, or add your own.'));
+  if (off.length) {
+    const det = h('details', { class: 'sched-off', open: serviceOffOpen || off.some(i => i.s.id === sub) },
+      h('summary', null, `Switched off (${off.length})`),
+      h('ul', { class: 'sched-list' }, off.map(i => serviceItemEl(i, v, sub))));
+    det.addEventListener('toggle', () => { serviceOffOpen = det.open; });
+    schedule.append(det);
+  }
+  body.append(schedule);
+
+  // History
+  const names = new Map(Model.servicesFor(data, v.id).map(s => [s.id, s.name]));
+  body.append(h('section', { class: 'stack', 'aria-labelledby': 'svc-hist-h' },
+    h('div', { class: 'split' },
+      h('h3', { class: 'mb-0', id: 'svc-hist-h' }, 'Service history'),
+      logs.length ? h('span', { class: 'muted small' }, `${plural(logs.length, 'visit')}, ${fmtMoney(logs.reduce((a, l) => a + l.cost, 0), 0)} in all`) : null),
+    logs.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+        h('caption', { class: 'visually-hidden' }, 'Service visits, newest first'),
+        h('thead', null, h('tr', null,
+          h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col', class: 'num' }, 'Odometer'), h('th', { scope: 'col' }, 'Work done'),
+          h('th', { scope: 'col' }, 'Garage'), h('th', { scope: 'col', class: 'num' }, 'Cost'),
+          h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+        h('tbody', null, logs.map(l => {
+          const work = l.serviceIds.map(id => names.get(id) || 'a removed item');
+          return h('tr', { id: 'svc-log-' + l.id, class: sub === l.id ? 'is-highlight' : null },
+            h('td', { class: 'nowrap' }, fmtDate(l.date)),
+            h('td', { class: 'num' }, fmtNum(l.odometer)),
+            h('td', null, work.length ? work.join(', ') : h('span', { class: 'muted' }, 'Not on the schedule'),
+              l.note ? h('span', { class: 'row-sub muted xs' }, l.note) : null),
+            h('td', null, l.garage || h('span', { class: 'muted' }, '—')),
+            h('td', { class: 'num' }, fmtMoney(l.cost)),
+            h('td', null, rowActions('svc-log-' + l.id, `service visit on ${fmtDate(l.date)}`,
+              () => openServiceLogForm(l), () => deleteServiceLog(l))));
+        }))))
+      : App.empty('No visits logged yet. After each trip to the garage, log it here and tick what was done.')));
+
+  body.append(aboutIntervals(v));
+
+  if (sub) revealHighlight(document.getElementById('svc-item-' + sub) || document.getElementById('svc-log-' + sub));
+});
+
+/* =====================================================================
+   VIEWS 10 · 05 OWNERSHIP  car info, COE, road tax, insurance, inspection, other costs
+   ===================================================================== */
+const OM_HINT = 'OneMotoring → Vehicle details.';
+const COVER_LABELS = { comprehensive: 'Comprehensive', tpft: 'Third party, fire & theft', tp: 'Third party only' };
+const OTHER_CATEGORIES = ['Parking season', 'ERP top-up', 'Car wash', 'Accessories', 'Repairs', 'Tyres', 'Fines', 'Other'];
+const LTA_LINKS = [
+  ['Inspection', 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/inspection.html'],
+  ['COE renewal', 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/coe-renewal.html'],
+  ['Road tax', 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/road-tax.html'],
+  ['PARF and COE rebates', 'https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/rebates/parf-coe-rebate.html'],
+  ['Revised PARF schedule (Feb 2026)', 'https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/2/news-releases/revision-parf-rebate-schedule-cap.html'],
+];
+let finesTicked = false;   // road-tax readiness: a manual tick, deliberately never saved
+
+const coeExpiryFrom = (start, years) => (start ? Model.addDays(Model.addMonths(start, years * 12), -1) : null);
+const yearEnd = from => (from ? Model.addDays(Model.addMonths(from, 12), -1) : null);
+const statusChip = (st, text) => (st ? App.chip(st.status, text) : App.chip('off', 'Not set'));
+
+/** A titled card with an id so "Coming up" links can land on it. */
+function ownCard(id, title, chip, hl, ...kids) {
+  return h('section', { class: ['card', 'own-card', hl.panel === id && 'is-highlight'], id: 'own-' + id, 'aria-labelledby': 'own-' + id + '-h' },
+    h('div', { class: 'card-head' }, h('h3', { class: 'card-title', id: 'own-' + id + '-h' }, title), chip),
+    ...kids);
+}
+
+/* ---------- Car info ---------- */
+function openCarInfoForm(v) {
+  const i = v.info || {};
+  const tierOpts = [{ value: 'auto', label: 'Work it out from the COE start date' }]
+    .concat(Model.PARF_TIERS.map(t => ({ value: t, label: Model.SG_RULES.parf.tiers[t].label })));
+  const group = (title, ...kids) => h('fieldset', { class: 'fieldset' }, h('legend', { class: 'label' }, title), h('div', { class: 'form-grid' }, kids));
+  const form = h('form', null,
+    h('p', { class: 'field-hint m-0' }, 'Copy these from OneMotoring (log in with Singpass, then Vehicle details). The fields follow its order.'),
+    group('Identity',
+      field({ label: 'Vehicle no.', name: 'vehicleNo', value: i.vehicleNo, attrs: { maxlength: 12, autocomplete: 'off' }, hint: OM_HINT }),
+      field({ label: 'Make', name: 'make', value: i.make, attrs: { maxlength: 40 }, hint: OM_HINT }),
+      field({ label: 'Model', name: 'model', value: i.model, attrs: { maxlength: 60 }, hint: OM_HINT }),
+      field({ label: 'Manufacture year', name: 'manufactureYear', type: 'number', value: i.manufactureYear, attrs: { min: 1900, max: Number(App.today().slice(0, 4)) + 1, step: 1 }, hint: OM_HINT }),
+      field({ label: 'Colour', name: 'colour', value: i.colour, attrs: { maxlength: 30 }, hint: OM_HINT }),
+      v.engine === 'ev'
+        ? field({ label: 'Power', name: 'powerKw', type: 'number', value: i.powerKw, suffix: 'kW', attrs: { min: 0 }, hint: OM_HINT + ' (Engine capacity / power rating)' })
+        : field({ label: 'Engine capacity', name: 'engineCc', type: 'number', value: i.engineCc, suffix: 'cc', attrs: { min: 0, step: 1 }, hint: OM_HINT + ' Sets the late-fee bands.' })),
+    group('Registration',
+      field({ label: 'Original registration date', name: 'originalRegDate', type: 'date', value: i.originalRegDate, attrs: { max: App.today() }, hint: OM_HINT + ' Car age, PARF and inspection count from here.' }),
+      field({ label: 'Registration date', name: 'regDate', type: 'date', value: i.regDate, attrs: { max: App.today() }, hint: OM_HINT })),
+    group('Upfront costs',
+      field({ label: 'OMV', name: 'omv', type: 'number', value: i.omv, suffix: App.config.currency, attrs: { min: 0 }, hint: OM_HINT + ' (Open Market Value)' }),
+      field({ label: 'ARF paid', name: 'arfPaid', type: 'number', value: i.arfPaid, suffix: App.config.currency, attrs: { min: 0 }, hint: OM_HINT + ' The PARF rebate is a share of this.' }),
+      field({ label: 'PARF eligible', name: 'parfEligible', type: 'select', value: i.parfEligible === false ? 'no' : 'yes', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }], hint: OM_HINT }),
+      field({ label: 'Purchase price', name: 'purchasePrice', type: 'number', value: v.purchasePrice, suffix: App.config.currency, attrs: { min: 0 }, hint: 'Optional, from your sales agreement. Used for COE depreciation.' })),
+    group('COE',
+      field({ label: 'COE category', name: 'coeCategory', type: 'select', value: i.coeCategory || '',
+        options: [{ value: '', label: 'Not set' }].concat(Model.COE_CATEGORIES.map(c => ({ value: c.id, label: c.label }))), hint: OM_HINT }),
+      field({ label: 'QP paid', name: 'coeQpPaid', type: 'number', value: i.coeQpPaid, suffix: App.config.currency, attrs: { min: 0 }, hint: OM_HINT + ' (Quota Premium; the PQP paid after a renewal)' }),
+      field({ label: 'COE start date', name: 'coeStartDate', type: 'date', value: i.coeStartDate, hint: 'Usually the registration date, or the start of a renewed COE.' }),
+      field({ label: 'COE expiry date', name: 'coeExpiryDate', type: 'date', value: i.coeExpiryDate, hint: OM_HINT + ' Leave empty to work it out from the start date and term.' }),
+      field({ label: 'COE term', name: 'coeTermYears', type: 'select', value: String(i.coeTermYears || 10), options: [{ value: '10', label: '10 years' }, { value: '5', label: '5 years' }] }),
+      field({ label: 'COE renewals so far', name: 'coeRenewals', type: 'number', value: i.coeRenewals || 0, attrs: { min: 0, step: 1 }, hint: '0 for the original COE.' }),
+      field({ label: 'PARF rebate schedule', name: 'parfTier', type: 'select', value: i.parfTierAuto === false ? i.parfTier : 'auto', options: tierOpts,
+        hint: 'Depends on when the COE was obtained (LTA revised it in Feb 2023 and Feb 2026).' }),
+      field({ label: 'Inspection due date (LTA notice)', name: 'inspectionDueDate', type: 'date', value: i.inspectionDueDate,
+        hint: 'Optional. LTA\'s own date always wins over the app\'s estimate.' })));
+
+  App.openForm('Car info', form, {
+    kicker: 'Ownership', submitLabel: 'Save car info',
+    validate: d => {
+      const errs = {
+        originalRegDate: notFuture(d.originalRegDate),
+        regDate: notFuture(d.regDate) || (d.regDate && d.originalRegDate && d.regDate < d.originalRegDate ? 'Can\'t be before the original registration date.' : ''),
+        coeExpiryDate: d.coeExpiryDate && d.coeStartDate && d.coeExpiryDate <= d.coeStartDate ? 'The expiry must be after the start date.' : '',
+        coeRenewals: d.coeRenewals != null && (d.coeRenewals < 0 || !Number.isInteger(d.coeRenewals)) ? 'A whole number, 0 or more.' : '',
+      };
+      for (const k of ['engineCc', 'powerKw', 'omv', 'arfPaid', 'coeQpPaid', 'purchasePrice']) {
+        if (d[k] != null && d[k] < 0) errs[k] = 'Can\'t be negative.';
+      }
+      return errs;
+    },
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    const auto = d.parfTier === 'auto';
+    const ok = Store.update(data => {
+      const veh = data.vehicles.find(x => x.id === v.id);
+      if (!veh) return false;
+      const info = Object.assign({}, veh.info, {
+        vehicleNo: d.vehicleNo.toUpperCase(), make: d.make, model: d.model, manufactureYear: d.manufactureYear, colour: d.colour,
+        originalRegDate: d.originalRegDate || null, regDate: d.regDate || null,
+        omv: d.omv, arfPaid: d.arfPaid, parfEligible: d.parfEligible !== 'no',
+        coeCategory: d.coeCategory || null, coeQpPaid: d.coeQpPaid,
+        coeStartDate: d.coeStartDate || null, coeExpiryDate: d.coeExpiryDate || null,
+        coeTermYears: Number(d.coeTermYears), coeRenewals: d.coeRenewals || 0,
+        inspectionDueDate: d.inspectionDueDate || null, parfTierAuto: auto,
+      });
+      if ('engineCc' in d) info.engineCc = d.engineCc;
+      if ('powerKw' in d) info.powerKw = d.powerKw;
+      if (auto) delete info.parfTier; else info.parfTier = d.parfTier;   // normalize() infers the tier when absent
+      veh.info = info;
+      veh.purchasePrice = d.purchasePrice;
+      return true;
+    }, { undo: 'Car info saved.', focus: 'own-info-edit' });
+    if (ok === false) App.toast('That vehicle was deleted in another tab.');
+  });
+}
+
+function specSheet(v, today) {
+  const i = v.info || {};
+  const age = Model.carAge(i, today);
+  const money = n => (n == null ? null : fmtMoney(n, 0));
+  const row = (label, value) => [h('dt', null, label), h('dd', null, value == null || value === '' ? h('span', { class: 'muted' }, '—') : value)];
+  const group = (title, rows) => [h('p', { class: 'spec-group' }, title), h('dl', null, rows)];
+  const expiry = Model.coeExpiry(i);
+  return h('section', { class: 'spec-sheet', id: 'own-info', 'aria-labelledby': 'own-info-h' },
+    h('h3', { class: 'spec-title', id: 'own-info-h' }, 'Car info · spec sheet'),
+    group('Identity', [
+      row('Vehicle no.', i.vehicleNo), row('Make', i.make), row('Model', i.model),
+      row('Manufacture year', i.manufactureYear), row('Colour', i.colour),
+      v.engine === 'ev' ? row('Power', i.powerKw != null ? `${fmtNum(i.powerKw)} kW` : null) : row('Engine capacity', i.engineCc != null ? `${fmtNum(i.engineCc)} cc` : null),
+      row('Fuel type', ENGINE_LABELS[v.engine])]),
+    group('Registration', [
+      row('Original registration', i.originalRegDate && fmtDate(i.originalRegDate)),
+      row('Registration date', i.regDate && fmtDate(i.regDate)),
+      row('Car age', age && `${plural(age.years, 'yr')} ${plural(age.months, 'mth')}`)]),
+    group('Upfront costs', [
+      row('OMV', money(i.omv)), row('ARF paid', money(i.arfPaid)), row('Purchase price', money(v.purchasePrice)),
+      row('PARF eligible', i.parfEligible === false ? 'No' : 'Yes')]),
+    group('COE', [
+      row('Category', i.coeCategory), row('QP paid', money(i.coeQpPaid)),
+      row('Start date', i.coeStartDate && fmtDate(i.coeStartDate)),
+      row('Expiry date', expiry && (fmtDate(expiry) + (i.coeExpiryDate ? '' : ' (worked out)'))),
+      row('Term', `${i.coeTermYears || 10} years`), row('Renewals', fmtNum(i.coeRenewals || 0)),
+      row('PARF schedule', Model.SG_RULES.parf.tiers[i.parfTier] ? Model.SG_RULES.parf.tiers[i.parfTier].label : null),
+      row('Inspection due (LTA notice)', i.inspectionDueDate && fmtDate(i.inspectionDueDate))]),
+    h('div', { class: 'spec-foot' },
+      h('button', { type: 'button', class: 'btn btn-sm', dataset: { focusKey: 'own-info-edit' }, onClick: () => openCarInfoForm(v) }, 'Edit car info'),
+      h('span', { class: 'muted xs' }, 'Copied from OneMotoring → Vehicle details.')));
+}
+
+/* ---------- COE ---------- */
+function openCoeRenewalForm(v) {
+  const i = v.info || {}, today = App.today();
+  const exp = Model.coeExpiry(i);
+  const startFor = date => (!date ? null : date <= exp ? Model.addMonths(date.slice(0, 8) + '01', 1) : Model.addDays(exp, 1));
+  const costFor = term => Model.coeRenewalCost(i.pqp, term);
+  const lateFeeFor = date => (date && date > exp ? Model.coeLateFee(i.engineCc) : 0);
+  const start0 = startFor(today);
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Renewed on', name: 'date', type: 'date', value: today, required: true, attrs: { max: today } }),
+      field({ label: 'New term', name: 'term', type: 'select', value: '10',
+        options: [{ value: '10', label: '10 years (full PQP)' }, { value: '5', label: '5 years (half the PQP)' }] }),
+      field({ label: 'PQP paid', name: 'amount', type: 'number', value: costFor(10) ?? '', required: true, suffix: App.config.currency, attrs: { min: 1 },
+        hint: i.pqp ? `From the PQP you entered, ${fmtMoney(i.pqp, 0)}.` : 'Enter the PQP in the COE panel to pre-fill this.' }),
+      field({ label: 'Late renewal fee', name: 'lateFee', type: 'number', value: lateFeeFor(today) || '', suffix: App.config.currency, attrs: { min: 0 },
+        hint: `Only if renewed after the expiry on ${fmtDate(exp)}.` }),
+      field({ label: 'New COE starts', name: 'start', type: 'date', value: start0, required: true,
+        hint: 'Renewing early: the 1st of the month after renewing. The rest of the old COE is lost.' }),
+      field({ label: 'New COE expires', name: 'expiry', type: 'date', value: coeExpiryFrom(start0, 10), required: true })),
+    field({ label: 'Note', name: 'note', value: '', attrs: { maxlength: 200 } }));
+  autoField(form, 'amount', d => costFor(Number(d.term)), ['term']);
+  autoField(form, 'lateFee', d => lateFeeFor(d.date) || '', ['date']);
+  autoField(form, 'start', d => startFor(d.date), ['date']);
+  autoField(form, 'expiry', d => coeExpiryFrom(d.start || startFor(d.date), Number(d.term)), ['date', 'term', 'start']);
+
+  App.openForm('Record a COE renewal', form, {
+    kicker: 'COE', submitLabel: 'Record renewal',
+    validate: d => ({
+      date: notFuture(d.date),
+      expiry: d.start && d.expiry && d.expiry <= d.start ? 'Must be after the start date.' : '',
+      lateFee: d.lateFee != null && d.lateFee < 0 ? 'Can\'t be negative.' : '',
+    }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data, term = Number(d.term), fee = d.lateFee || 0;
+    Store.update(data => {
+      const veh = data.vehicles.find(x => x.id === v.id);
+      if (!veh) return false;
+      const prev = {};
+      for (const k of ['coeStartDate', 'coeExpiryDate', 'coeTermYears', 'coeRenewals', 'coeQpPaid']) prev[k] = veh.info[k] ?? null;
+      data.expenses.push({
+        id: Model.newId(), vehicleId: v.id, type: 'coe', date: d.date, amount: d.amount + fee,
+        coversFrom: d.start, coversTo: d.expiry, note: d.note,
+        details: { termYears: term, pqp: d.amount, lateFee: fee, previous: prev },
+      });
+      veh.info = Object.assign({}, veh.info, {
+        coeStartDate: d.start, coeExpiryDate: d.expiry, coeTermYears: term,
+        coeRenewals: (veh.info.coeRenewals || 0) + 1, coeQpPaid: d.amount,
+      });
+      return true;
+    }, { undo: `COE renewed for ${term} years, to ${fmtDate(d.expiry)}.`, focus: 'own-coe-renew' });
+  });
+}
+
+function deleteCoeRenewal(rec) {
+  Store.update(d => {
+    d.expenses = d.expenses.filter(x => x.id !== rec.id);
+    const veh = d.vehicles.find(x => x.id === rec.vehicleId);
+    const prev = rec.details && rec.details.previous;
+    // Put the old COE back only if this renewal is still the current one.
+    if (veh && prev && veh.info.coeStartDate === rec.coversFrom) veh.info = Object.assign({}, veh.info, prev);
+  }, { undo: `COE renewal on ${fmtDate(rec.date)} deleted.`, focus: 'own-coe-renew' });
+}
+
+function savePqp(v, form) {
+  const d = App.validateForm(form, x => ({ pqp: x.pqp != null && x.pqp <= 0 ? 'Enter the PQP in dollars.' : '' }));
+  if (!d) return;
+  Store.update(data => {
+    const veh = data.vehicles.find(x => x.id === v.id);
+    if (!veh) return false;
+    veh.info = Object.assign({}, veh.info, { pqp: d.pqp, pqpDate: d.pqp == null ? null : App.today() });
+    return true;
+  }, { toast: d.pqp == null ? 'PQP cleared.' : `PQP saved: ${fmtMoney(d.pqp, 0)}.`, focus: 'own-pqp-save' });
+}
+
+function coePanel(v, data, today, hl) {
+  const i = v.info || {};
+  const coe = Model.coeStatus(i, today);
+  if (!coe) {
+    return ownCard('coe', 'COE', statusChip(null), hl,
+      App.empty('Add the COE start or expiry date in the car info to see the countdown, renewal cost and paper value.'),
+      h('div', { class: 'cluster' }, h('button', { type: 'button', class: 'btn btn-sm', onClick: () => openCarInfoForm(v) }, 'Edit car info')));
+  }
+  const notes = Model.coeRenewalNotes(i, today);
+  const expired = coe.daysLeft < 0;
+  const pv = Model.paperValue(i, today), cr = Model.coeRebate(i, today), pr = Model.parfRebate(i, today);
+  const dep = Model.coeDepreciationPerYear(v);
+  const renewals = Model.expensesFor(data, v.id, 'coe').slice().reverse();
+
+  // PQP + renewal cost
+  const pqpForm = h('form', { class: 'inline-form', noValidate: true, 'aria-label': 'Prevailing Quota Premium' },
+    field({ label: `PQP${i.coeCategory ? ` for Category ${i.coeCategory}` : ''}`, name: 'pqp', type: 'number', value: i.pqp ?? '', suffix: App.config.currency, attrs: { min: 1 },
+      hint: 'Prevailing Quota Premium, on OneMotoring after each month\'s 2nd bidding exercise.' + (i.pqpDate ? ` Entered ${fmtDate(i.pqpDate)}.` : '') }),
+    h('button', { type: 'submit', class: 'btn btn-sm', dataset: { focusKey: 'own-pqp-save' } }, 'Save PQP'));
+  pqpForm.addEventListener('submit', e => { e.preventDefault(); savePqp(v, pqpForm); });
+  const cost10 = Model.coeRenewalCost(i.pqp, 10), cost5 = Model.coeRenewalCost(i.pqp, 5);
+
+  // Paper value
+  const parfWhy = {
+    'not-eligible': 'Nil: the car is not PARF-eligible.', renewed: 'Nil after a COE renewal.',
+    'over-10-years': 'Nil: the car is over 10 years old.', 'missing-data': 'Add the registration date and ARF paid to work this out.',
+  };
+  const parfText = pr.eligible
+    ? `${pr.pct}% of ARF ${fmtMoney(i.arfPaid, 0)}` + (pr.capped ? `, capped at ${fmtMoney(pr.cap, 0)}` : pr.cap ? ` (cap ${fmtMoney(pr.cap, 0)})` : ' (no cap)')
+    : parfWhy[pr.reason] || '';
+  const series = Model.paperValueSeries(i);
+  const chart = Charts.line({
+    title: 'Paper value over the COE term', yLabel: App.config.currency, height: 220, yMin: 0, legend: false,
+    series: [{ name: 'Paper value', points: series.map(p => ({ x: p.date, y: p.value })), colour: 'coe' }],
+    markers: [{ x: today, y: pv.total, label: 'Today' }],
+    yFormat: n => fmtMoney(n, 0), tipFormat: n => fmtMoney(n, 0),
+    summary: series.length
+      ? `Paper value falls from ${fmtMoney(series[0].value, 0)} at the start of the COE to ${fmtMoney(series[series.length - 1].value, 0)} at expiry. Today it is ${fmtMoney(pv.total, 0)}.`
+      : undefined,
+  });
+  Charts.toggleTable(chart, [['Date', 'COE rebate', 'PARF rebate', 'Paper value'],
+    ...series.filter((p, k) => k % 12 === 0 || k === series.length - 1).map(p => [fmtDate(p.date), fmtMoney(p.coe, 0), fmtMoney(p.parf, 0), fmtMoney(p.value, 0)])]);
+
+  return ownCard('coe', 'COE', App.chip(coe.status, expired ? 'Expired' : coe.status === 'soon' ? 'Renewal due' : 'OK'), hl,
+    h('div', { class: 'grid grid-2 grid-ruled' },
+      App.stat({ label: 'Time left', value: expired ? 'Expired' : coe.label, size: 'sm', tone: coe.status === 'ok' ? 'accent' : coe.status,
+        caption: `${expired ? 'Expired' : 'Expires'} ${fmtDate(coe.expiryDate)} (${relDays(coe.daysLeft)})` }),
+      App.stat({ label: 'Paper value today', value: fmtMoney(pv.total, 0), size: 'sm', caption: 'What deregistering today would refund.' })),
+    Charts.progress(coe.usedPct / 100, 'COE term used', {
+      status: coe.status === 'ok' ? 'accent' : coe.status,
+      valueText: `${Math.round(coe.usedPct)}% of ${coe.termMonths / 12} years, from ${fmtDate(coe.startDate)}`,
+    }),
+    coe.reminderStage && !expired
+      ? h('p', { class: 'notice soon' }, h('strong', null, `Under ${coe.reminderStage} months to go. `),
+        'Time to decide between renewing and deregistering. Reminders come at 12, 6 and 3 months.')
+      : null,
+    notes.notes.map(n => h('p', { class: ['notice', n.level === 'warn' ? 'overdue' : null] }, n.message)),
+    h('h4', { class: 'own-sub' }, 'Renewal cost'),
+    pqpForm,
+    i.pqp
+      ? h('dl', { class: 'facts' },
+        h('dt', null, '10-year renewal'), h('dd', null, notes.canRenew ? fmtMoney(cost10, 0) : 'Not possible'),
+        h('dt', null, '5-year renewal'), h('dd', null, notes.canRenew5 ? `${fmtMoney(cost5, 0)} (half, rounded up)` : 'Not possible'))
+      : null,
+    h('div', { class: 'cluster' },
+      h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-coe-renew' }, disabled: !notes.canRenew,
+        onClick: () => openCoeRenewalForm(v) }, 'Record COE renewal'),
+      notes.canRenew ? h('span', { class: 'muted xs' }, 'Adds the payment and moves the COE dates on.') : null),
+    h('h4', { class: 'own-sub' }, 'If deregistered today'),
+    h('dl', { class: 'facts' },
+      h('dt', null, 'COE rebate'), h('dd', null, h('strong', null, fmtMoney(cr.amount, 0)), h('br'),
+        h('span', { class: 'muted xs' }, cr.qp != null ? `${plural(cr.unusedMonths, 'month')} unused of ${cr.termMonths} × QP ${fmtMoney(cr.qp, 0)}` : 'Add the QP paid to work this out.')),
+      h('dt', null, 'PARF rebate'), h('dd', null, h('strong', null, fmtMoney(pr.amount, 0)), h('br'), h('span', { class: 'muted xs' }, parfText)),
+      h('dt', null, 'Paper value'), h('dd', null, h('strong', null, fmtMoney(pv.total, 0)))),
+    chart,
+    dep != null
+      ? h('p', { class: 'small m-0' }, h('strong', null, `COE depreciation: ${fmtMoney(dep, 0)} a year`),
+        h('span', { class: 'muted' }, ' (purchase price less the paper value at expiry, spread over the years to expiry). Not cash, so it sits beside the yearly totals rather than in them.'))
+      : h('p', { class: 'muted small m-0' }, 'Add the purchase price in the car info to see COE depreciation per year.'),
+    renewals.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+        h('caption', null, 'Renewals'),
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Renewed'), h('th', { scope: 'col' }, 'New COE'), h('th', { scope: 'col', class: 'num' }, 'Paid'),
+          h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+        h('tbody', null, renewals.map(r => h('tr', { id: 'exp-' + r.id, class: hl.row === r.id ? 'is-highlight' : null },
+          h('td', { class: 'nowrap' }, fmtDate(r.date)),
+          h('td', null, `${(r.details && r.details.termYears) || '?'} yrs: ${periodText(r.coversFrom, r.coversTo)}`),
+          h('td', { class: 'num' }, fmtMoney(r.amount, 0)),
+          h('td', null, rowActions('exp-' + r.id, `COE renewal on ${fmtDate(r.date)}`, null, () => deleteCoeRenewal(r))))))))
+      : null);
+}
+
+/* ---------- Road tax ---------- */
+function openRoadTaxForm(rec) {
+  const v = Store.vehicle(), today = App.today();
+  const others = Model.expensesFor(Store.data, v.id, 'roadtax').filter(r => !rec || r.id !== rec.id);
+  const prev = others.filter(r => r.coversTo).sort((a, b) => (a.coversTo < b.coversTo ? -1 : 1)).pop();
+  const prevExpiry = prev ? prev.coversTo : null;
+  const det = (rec && rec.details) || {};
+  const toFor = (from, months) => (from ? Model.addDays(Model.addMonths(from, months), -1) : null);
+  const feeFor = date => (prevExpiry && date ? Model.roadTaxLateFee(v.info.engineCc, Model.daysBetween(prevExpiry, date)) : 0);
+  const est = Model.roadTaxStatus(Store.data, v.id, today);
+  const from0 = rec ? rec.coversFrom : prevExpiry ? Model.addDays(prevExpiry, 1) : '';
+  const months0 = Number(det.months) === 6 ? 6 : 12;
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Date paid', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
+      field({ label: 'Period', name: 'months', type: 'select', value: String(months0), options: [{ value: '12', label: '12 months' }, { value: '6', label: '6 months' }] }),
+      field({ label: 'From', name: 'from', type: 'date', value: from0, required: true,
+        hint: prevExpiry ? `The day after the last expiry, ${fmtDate(prevExpiry)}.` : 'From OneMotoring → Enquire road tax expiry date, or the renewal receipt.' }),
+      field({ label: 'To', name: 'to', type: 'date', value: rec ? rec.coversTo : toFor(from0, months0), required: true }),
+      field({ label: 'Amount paid', name: 'amount', type: 'number', value: rec ? rec.amount : '', required: true, suffix: App.config.currency, attrs: { min: 0 },
+        hint: 'Including any late fee.' + (!rec && est && est.estimate12 ? ` Expected about ${fmtMoney(est.estimate12.amount)} for 12 months.` : '') }),
+      field({ label: 'Of which late fee', name: 'lateFee', type: 'number', value: rec ? (det.lateFee || '') : (feeFor(today) || ''), suffix: App.config.currency, attrs: { min: 0 },
+        hint: prevExpiry ? `Charged when paid after the expiry on ${fmtDate(prevExpiry)}.` : 'Only if renewed late.' })),
+    field({ label: 'Note', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 200 } }));
+  autoField(form, 'to', d => toFor(d.from, Number(d.months)), ['from', 'months'], { touched: !!rec });
+  autoField(form, 'lateFee', d => feeFor(d.date) || '', ['date'], { touched: !!rec });
+
+  App.openForm(rec ? 'Edit road tax payment' : 'Add road tax payment', form, {
+    kicker: 'Road tax', submitLabel: rec ? 'Save changes' : 'Save payment',
+    validate: d => ({
+      date: notFuture(d.date),
+      to: d.from && d.to && d.to < d.from ? 'Must be after the start of the period.' : '',
+      lateFee: d.lateFee != null && d.amount != null && d.lateFee > d.amount ? 'Can\'t be more than the amount paid.' : '',
+    }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    saveExpense(rec, {
+      vehicleId: v.id, type: 'roadtax', date: d.date, amount: d.amount, coversFrom: d.from, coversTo: d.to, note: d.note,
+      details: { months: Number(d.months), lateFee: d.lateFee || 0 },
+    }, { undo: rec ? 'Road tax payment updated.' : `Road tax saved, to ${fmtDate(d.to)}.`, focus: 'own-rt-add' });
+  });
+}
+
+function checkItem(state, label, detail, extra) {
+  const glyph = { ok: '✓', bad: '✕', na: '–' }[state];
+  const sr = { ok: 'Done: ', bad: 'Not yet: ', na: 'Not needed: ' }[state];
+  return h('li', { class: ['check-item', 'is-' + state] },
+    h('span', { class: 'check-glyph', 'aria-hidden': 'true' }, glyph),
+    h('div', null, h('span', { class: 'visually-hidden' }, sr), h('strong', null, label), detail ? h('span', { class: 'row-sub small muted' }, detail) : null, extra || null));
+}
+
+function roadTaxPanel(v, data, today, hl) {
+  const rt = Model.roadTaxStatus(data, v.id, today);
+  const recs = Model.expensesFor(data, v.id, 'roadtax').slice().reverse();
+  const policies = Model.expensesFor(data, v.id, 'insurance');
+  const addBtn = h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-rt-add' }, onClick: () => openRoadTaxForm() }, '+ Add payment');
+  if (!rt) {
+    return ownCard('roadtax', 'Road tax', statusChip(null), hl,
+      App.empty('No road tax recorded. Add the latest payment, or its expiry from OneMotoring → Enquire road tax expiry date.'),
+      h('div', { class: 'cluster' }, addBtn));
+  }
+  const expired = rt.daysLeft < 0;
+  const cur = rt.latest;
+  const curGaps = cur.coversFrom ? Model.insuranceGaps(policies, cur.coversFrom, cur.coversTo) : [];
+  const nextFrom = Model.addDays(rt.expiry, 1), nextTo = yearEnd(nextFrom);
+  const next6To = Model.addDays(Model.addMonths(nextFrom, 6), -1);
+  const gaps12 = Model.insuranceGaps(policies, nextFrom, nextTo), gaps6 = Model.insuranceGaps(policies, nextFrom, next6To);
+  const insp = Model.inspectionDue(v.info, Model.expensesFor(data, v.id, 'inspection'), today);
+
+  let insItem;
+  if (!gaps12.length) insItem = checkItem('ok', 'Insurance covers the new period', `${periodText(nextFrom, nextTo)}.`);
+  else if (!gaps6.length) insItem = checkItem('bad', 'Insurance covers a 6-month renewal, not 12 months', gaps12[0].message);
+  else insItem = checkItem('bad', 'Insurance must cover the whole new period',
+    `${periodText(nextFrom, next6To)} at least. ${gaps6[0].kind === 'none' ? 'No policy on record covers it.' : gaps6[0].message} Renew the policy first.`);
+
+  let inspItem;
+  if (!insp) inspItem = checkItem('na', 'Inspection', 'Add the original registration date in the car info to check this.');
+  else if (insp.status !== 'ok') inspItem = checkItem('bad', `Pass the inspection due ${fmtDate(insp.dueDate)}`, 'Road tax can\'t be renewed until a due inspection is passed.');
+  else if (insp.lastInspection && Model.daysBetween(insp.lastInspection, today) <= 92) inspItem = checkItem('ok', 'Inspection passed', `On ${fmtDate(insp.lastInspection)}.`);
+  else inspItem = checkItem('na', 'No inspection due before renewing', `Next one due ${fmtDate(insp.dueDate)}.`);
+
+  const finesBox = h('input', { type: 'checkbox', id: 'own-fines', checked: finesTicked, dataset: { focusKey: 'own-fines' },
+    onChange: e => { finesTicked = e.target.checked; Store.refresh('own-fines'); } });
+  const finesItem = h('li', { class: ['check-item', finesTicked ? 'is-ok' : 'is-bad'] },
+    h('span', { class: 'check-glyph', 'aria-hidden': 'true' }, finesTicked ? '✓' : '✕'),
+    h('div', { class: 'field check' }, finesBox, h('label', { for: 'own-fines' }, 'No outstanding fines'),
+      h('p', { class: 'field-hint' }, 'From LTA, the Traffic Police, URA or HDB. Check on OneMotoring. A manual tick that isn\'t saved.')));
+
+  return ownCard('roadtax', 'Road tax', App.chip(rt.status, expired ? 'Expired' : undefined), hl,
+    h('div', { class: 'grid grid-2 grid-ruled' },
+      App.stat({ label: expired ? 'Expired on' : 'Paid until', value: fmtDate(rt.expiry), size: 'sm', tone: rt.status === 'ok' ? null : rt.status,
+        caption: relDays(rt.daysLeft) }),
+      rt.estimate12
+        ? App.stat({ label: 'Next 12 months, about', value: fmtMoney(rt.estimate12.amount, 0), size: 'sm',
+          caption: (rt.estimate12.surchargePct ? `Incl. ${rt.estimate12.surchargePct}% age surcharge. ` : '') + `6 months ≈ ${fmtMoney(rt.estimate6.amount, 0)}.` })
+        : App.stat({ label: 'Next 12 months', value: '—', size: 'sm', caption: 'Estimated from the last amount paid.' })),
+    expired
+      ? h('p', { class: 'notice overdue', role: 'alert' }, h('strong', null, `Road tax expired ${relDays(rt.daysLeft)}. `),
+        `Renewing now adds a late fee of about ${fmtMoney(rt.lateFee, 0)}. Using a car with expired road tax can bring a fine of up to ${fmtMoney(Model.SG_RULES.roadTax.expiredFineMax, 0)}.`)
+      : null,
+    curGaps.map(g => h('p', { class: 'notice overdue' }, h('strong', null, 'Insurance gap: '), g.message)),
+    h('h4', { class: 'own-sub' }, 'Before you renew'),
+    h('ul', { class: 'checklist' }, insItem, inspItem, finesItem),
+    h('p', { class: 'muted xs m-0' }, 'LTA needs these in place at least 1 working day before renewing.'),
+    h('div', { class: 'split' }, h('h4', { class: 'own-sub mb-0' }, 'Payments'), addBtn),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+      h('caption', { class: 'visually-hidden' }, 'Road tax payments, newest first'),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Paid'), h('th', { scope: 'col' }, 'Period'), h('th', { scope: 'col', class: 'num' }, 'Amount'),
+        h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+      h('tbody', null, recs.map(r => {
+        const fee = r.details && r.details.lateFee;
+        return h('tr', { id: 'exp-' + r.id, class: hl.row === r.id ? 'is-highlight' : null },
+          h('td', { class: 'nowrap' }, fmtDate(r.date)),
+          h('td', null, periodText(r.coversFrom, r.coversTo), h('span', { class: 'row-sub muted xs' },
+            [r.details && r.details.months ? `${r.details.months} months` : null, fee ? `incl. ${fmtMoney(fee, 0)} late fee` : null, r.note].filter(Boolean).join(' · '))),
+          h('td', { class: 'num' }, fmtMoney(r.amount)),
+          h('td', null, rowActions('exp-' + r.id, `road tax paid ${fmtDate(r.date)}`, () => openRoadTaxForm(r), () => deleteExpense(r, 'Road tax payment', 'own-rt-add'))));
+      })))));
+}
+
+/* ---------- Insurance ---------- */
+function openInsuranceForm(rec) {
+  const v = Store.vehicle(), today = App.today();
+  const det = (rec && rec.details) || {};
+  const last = Model.expensesFor(Store.data, v.id, 'insurance').filter(r => r.coversTo).pop();
+  const start0 = rec ? rec.coversFrom : last ? Model.addDays(last.coversTo, 1) : today;
+  const lastDet = (last && last.details) || {};
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Insurer', name: 'insurer', value: rec ? det.insurer : (lastDet.insurer || ''), required: true, attrs: { maxlength: 60 } }),
+      field({ label: 'Policy no.', name: 'policyNo', value: rec ? det.policyNo : '', attrs: { maxlength: 40, autocomplete: 'off' } }),
+      field({ label: 'Cover', name: 'cover', type: 'select', value: det.cover || lastDet.cover || 'comprehensive',
+        options: Object.entries(COVER_LABELS).map(([value, label]) => ({ value, label })) }),
+      field({ label: 'Date paid', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
+      field({ label: 'Starts', name: 'from', type: 'date', value: start0, required: true }),
+      field({ label: 'Ends', name: 'to', type: 'date', value: rec ? rec.coversTo : yearEnd(start0), required: true }),
+      field({ label: 'Premium paid', name: 'amount', type: 'number', value: rec ? rec.amount : '', required: true, suffix: App.config.currency, attrs: { min: 0 } }),
+      field({ label: 'No-claim discount', name: 'ncd', type: 'number', value: rec ? det.ncd : (lastDet.ncd ?? ''), suffix: '%', attrs: { min: 0, max: 100, step: 1 } }),
+      field({ label: 'Excess', name: 'excess', type: 'number', value: rec ? det.excess : (lastDet.excess ?? ''), suffix: App.config.currency, attrs: { min: 0 },
+        hint: 'What you pay towards each claim.' })),
+    field({ label: 'Note', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 200 } }));
+  autoField(form, 'to', d => yearEnd(d.from), ['from'], { touched: !!rec });
+
+  App.openForm(rec ? 'Edit insurance policy' : 'Add insurance policy', form, {
+    kicker: 'Insurance', submitLabel: rec ? 'Save changes' : 'Save policy',
+    validate: d => ({
+      date: notFuture(d.date),
+      to: d.from && d.to && d.to < d.from ? 'Must be after the start date.' : '',
+    }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    saveExpense(rec, {
+      vehicleId: v.id, type: 'insurance', date: d.date, amount: d.amount, coversFrom: d.from, coversTo: d.to, note: d.note,
+      details: { insurer: d.insurer, policyNo: d.policyNo, ncd: d.ncd, excess: d.excess, cover: d.cover },
+    }, { undo: rec ? 'Insurance policy updated.' : `Policy saved, to ${fmtDate(d.to)}.`, focus: 'own-ins-add' });
+  });
+}
+
+function insurancePanel(v, data, today, hl) {
+  const st = Model.insuranceStatus(data, v.id, today);
+  const policies = Model.expensesFor(data, v.id, 'insurance');
+  const addBtn = h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-ins-add' }, onClick: () => openInsuranceForm() }, '+ Add policy');
+  if (!st) {
+    return ownCard('insurance', 'Insurance', statusChip(null), hl,
+      App.empty('No policy recorded. Insurance must cover the whole road tax period, so add the current one.'),
+      h('div', { class: 'cluster' }, addBtn));
+  }
+  const p = st.latest, det = p.details || {};
+  const byStart = policies.slice().sort((a, b) => ((a.coversFrom || a.date) < (b.coversFrom || b.date) ? -1 : 1));
+  const trend = byStart.length >= 2
+    ? h('div', { class: 'cluster spark-pair' },
+      h('span', { class: 'small' }, h('span', { class: 'muted' }, 'Premium '),
+        Charts.sparkline(byStart.map(r => r.amount), { width: 110, height: 28, colour: 'insurance', label: 'Premium per policy', format: n => fmtMoney(n, 0) })),
+      h('span', { class: 'small' }, h('span', { class: 'muted' }, 'NCD '),
+        Charts.sparkline(byStart.map(r => (r.details && r.details.ncd != null ? r.details.ncd : null)), { width: 110, height: 28, colour: '--ink', label: 'No-claim discount per policy', format: n => fmtNum(n) + '%' })))
+    : null;
+  return ownCard('insurance', 'Insurance', App.chip(st.status, st.daysLeft < 0 ? 'Expired' : undefined), hl,
+    h('div', { class: 'grid grid-2 grid-ruled' },
+      App.stat({ label: st.daysLeft < 0 ? 'Ended on' : 'Covered until', value: fmtDate(st.expiry), size: 'sm', tone: st.status === 'ok' ? null : st.status, caption: relDays(st.daysLeft) }),
+      App.stat({ label: 'Latest premium', value: fmtMoney(p.amount, 0), size: 'sm',
+        caption: [det.insurer, det.ncd != null ? `${det.ncd}% NCD` : null].filter(Boolean).join(' · ') || null })),
+    st.gaps.map(g => h('p', { class: 'notice overdue' }, h('strong', null, 'Gap in cover: '), g.message)),
+    trend,
+    h('div', { class: 'split' }, h('h4', { class: 'own-sub mb-0' }, 'Policies'), addBtn),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+      h('caption', { class: 'visually-hidden' }, 'Insurance policies, newest first'),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Period'), h('th', { scope: 'col' }, 'Insurer'),
+        h('th', { scope: 'col', class: 'num' }, 'Premium'), h('th', { scope: 'col', class: 'num' }, 'NCD'), h('th', { scope: 'col', class: 'num' }, 'Excess'),
+        h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+      h('tbody', null, byStart.slice().reverse().map(r => {
+        const d = r.details || {};
+        return h('tr', { id: 'exp-' + r.id, class: hl.row === r.id ? 'is-highlight' : null },
+          h('td', null, periodText(r.coversFrom, r.coversTo)),
+          h('td', null, d.insurer || '—', h('span', { class: 'row-sub muted xs' },
+            [COVER_LABELS[d.cover], d.policyNo ? `No. ${d.policyNo}` : null, r.note].filter(Boolean).join(' · '))),
+          h('td', { class: 'num' }, fmtMoney(r.amount)),
+          h('td', { class: 'num' }, d.ncd != null ? `${fmtNum(d.ncd)}%` : '—'),
+          h('td', { class: 'num' }, d.excess != null ? fmtMoney(d.excess, 0) : '—'),
+          h('td', null, rowActions('exp-' + r.id, `policy from ${fmtDate(r.coversFrom)}`, () => openInsuranceForm(r), () => deleteExpense(r, 'Insurance policy', 'own-ins-add'))));
+      })))));
+}
+
+/* ---------- Inspection ---------- */
+function openInspectionForm(rec) {
+  const v = Store.vehicle(), today = App.today(), det = (rec && rec.details) || {};
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
+      field({ label: 'Result', name: 'result', type: 'select', value: det.result || 'pass', options: [{ value: 'pass', label: 'Pass' }, { value: 'fail', label: 'Fail' }] }),
+      field({ label: 'Inspection centre', name: 'centre', value: det.centre || '', attrs: { maxlength: 60 }, hint: 'e.g. "VICOM Bukit Batok" or "STA Inspection".' }),
+      field({ label: 'Fee', name: 'amount', type: 'number', value: rec ? rec.amount : '', required: true, suffix: App.config.currency, attrs: { min: 0 } })),
+    field({ label: 'Note', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 200 } }));
+  App.openForm(rec ? 'Edit inspection' : 'Log an inspection', form, {
+    kicker: 'Inspection', submitLabel: rec ? 'Save changes' : 'Save inspection',
+    validate: d => ({ date: notFuture(d.date) }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    saveExpense(rec, {
+      vehicleId: v.id, type: 'inspection', date: d.date, amount: d.amount, note: d.note,
+      details: { centre: d.centre, result: d.result },
+    }, { undo: rec ? 'Inspection updated.' : `Inspection logged: ${d.result === 'fail' ? 'failed' : 'passed'}.`, focus: 'own-insp-add' });
+  });
+}
+
+function inspectionPanel(v, data, today, hl) {
+  const recs = Model.expensesFor(data, v.id, 'inspection');
+  const insp = Model.inspectionDue(v.info, recs, today);
+  const r = Model.SG_RULES.inspection;
+  const addBtn = h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-insp-add' }, onClick: () => openInspectionForm() }, '+ Log inspection');
+  const ruleText = {
+    'none-yet': `Under ${r.firstAtYears} years old: no inspection yet. The first is due when the car turns ${r.firstAtYears}.`,
+    'every-2-years': `${r.firstAtYears} to ${r.biennialUntilYears} years old: an inspection every 2 years.`,
+    yearly: `Over ${r.biennialUntilYears} years old: an inspection every year.`,
+  };
+  const basisText = {
+    override: 'The date from LTA\'s notice (set in the car info).',
+    lastInspection: 'Worked out from your last passed inspection.',
+    registration: 'Worked out from the original registration date. Log your last inspection, or enter the date on LTA\'s notice in the car info.',
+  };
+  const list = recs.slice().reverse();
+  return ownCard('inspection', 'LTA inspection', insp ? App.chip(insp.status) : statusChip(null), hl,
+    insp
+      ? [h('div', { class: 'grid grid-2 grid-ruled' },
+        App.stat({ label: 'Next due', value: fmtDate(insp.dueDate), size: 'sm', tone: insp.status === 'ok' ? null : insp.status, caption: relDays(insp.daysLeft) }),
+        App.stat({ label: 'Car age', value: `${insp.ageYears}`, unit: insp.ageYears === 1 ? 'year' : 'years', size: 'sm', caption: ruleText[insp.rule] })),
+      h('p', { class: 'small m-0' }, basisText[insp.basis]),
+      h('p', { class: ['notice', insp.status === 'ok' ? null : 'soon'] },
+        `LTA sends a notice about ${r.leadMonths} months before. The window opens ${fmtDate(insp.windowOpens)}: an inspection done earlier than ${r.validWindowMonths} months before the due date doesn't count for road tax renewal.`)]
+      : App.empty('Add the original registration date in the car info to work out when inspections are due.'),
+    h('div', { class: 'split' }, h('h4', { class: 'own-sub mb-0' }, 'Inspections'), addBtn),
+    list.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+        h('caption', { class: 'visually-hidden' }, 'Inspections, newest first'),
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Centre'), h('th', { scope: 'col' }, 'Result'),
+          h('th', { scope: 'col', class: 'num' }, 'Fee'), h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+        h('tbody', null, list.map(x => {
+          const d = x.details || {};
+          return h('tr', { id: 'exp-' + x.id, class: hl.row === x.id ? 'is-highlight' : null },
+            h('td', { class: 'nowrap' }, fmtDate(x.date)),
+            h('td', null, d.centre || '—', x.note ? h('span', { class: 'row-sub muted xs' }, x.note) : null),
+            h('td', null, d.result === 'fail' ? App.chip('overdue', 'Fail') : App.chip('ok', 'Pass')),
+            h('td', { class: 'num' }, fmtMoney(x.amount)),
+            h('td', null, rowActions('exp-' + x.id, `inspection on ${fmtDate(x.date)}`, () => openInspectionForm(x), () => deleteExpense(x, 'Inspection', 'own-insp-add'))));
+        }))))
+      : h('p', { class: 'muted small m-0' }, 'No inspections logged.'));
+}
+
+/* ---------- Other costs ---------- */
+function openOtherForm(rec) {
+  const v = Store.vehicle(), today = App.today(), det = (rec && rec.details) || {};
+  const cats = OTHER_CATEGORIES.includes(det.category) || !det.category ? OTHER_CATEGORIES : OTHER_CATEGORIES.concat(det.category);
+  const form = h('form', null,
+    h('div', { class: 'form-grid' },
+      field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
+      field({ label: 'Kind of cost', name: 'category', type: 'select', value: det.category || 'Parking season', options: cats }),
+      field({ label: 'Amount', name: 'amount', type: 'number', value: rec ? rec.amount : '', required: true, suffix: App.config.currency, attrs: { min: 0 } }),
+      field({ label: 'What for', name: 'note', value: rec ? rec.note : '', attrs: { maxlength: 120 }, hint: 'Optional, e.g. "HDB season parking, 3 months".' })));
+  App.openForm(rec ? 'Edit cost' : 'Add another cost', form, {
+    kicker: 'Other costs', submitLabel: rec ? 'Save changes' : 'Save cost',
+    validate: d => ({ date: notFuture(d.date) }),
+  }).then(res => {
+    if (res.action !== 'submit') return;
+    const d = res.data;
+    saveExpense(rec, { vehicleId: v.id, type: 'other', date: d.date, amount: d.amount, note: d.note, details: { category: d.category } },
+      { undo: rec ? 'Cost updated.' : `${d.category}: ${fmtMoney(d.amount)} saved.`, focus: 'own-other-add' });
+  });
+}
+
+function otherPanel(v, data, hl) {
+  const recs = Model.expensesFor(data, v.id, 'other').slice().reverse();
+  const years = [...new Set(recs.map(r => r.date.slice(0, 4)))];
+  return ownCard('other', 'Other costs', recs.length ? App.chip('tag', plural(recs.length, 'item')) : null, hl,
+    h('div', { class: 'split' },
+      h('p', { class: 'muted small m-0' }, 'Season parking, ERP top-ups, washes, accessories and the rest.'),
+      h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-other-add' }, onClick: () => openOtherForm() }, '+ Add cost')),
+    recs.length
+      ? years.map(y => {
+        const rows = recs.filter(r => r.date.startsWith(y));
+        return h('div', { class: 'table-wrap' }, h('table', { class: 'table table-compact' },
+          h('caption', null, y),
+          h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'What'), h('th', { scope: 'col', class: 'num' }, 'Amount'),
+            h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
+          h('tbody', null, rows.map(r => h('tr', { id: 'exp-' + r.id, class: hl.row === r.id ? 'is-highlight' : null },
+            h('td', { class: 'nowrap' }, fmtDate(r.date, 'short')),
+            h('td', null, (r.details && r.details.category) || 'Other', r.note ? h('span', { class: 'row-sub muted xs' }, r.note) : null),
+            h('td', { class: 'num' }, fmtMoney(r.amount)),
+            h('td', null, rowActions('exp-' + r.id, `${(r.details && r.details.category) || 'cost'} on ${fmtDate(r.date)}`, () => openOtherForm(r), () => deleteExpense(r, 'Cost', 'own-other-add')))))),
+          h('tfoot', null, h('tr', null, h('td', { colspan: 2 }, `Total ${y}`), h('td', { class: 'num' }, fmtMoney(rows.reduce((a, r) => a + r.amount, 0))), h('td')))));
+      })
+      : h('p', { class: 'muted small m-0' }, 'Nothing here yet.'));
+}
+
+App.registerView('ownership', function renderOwnership(body, { sub }) {
+  const data = Store.data, v = Store.vehicle(), today = App.today(), i = v.info || {};
+
+  // Which panel / row to highlight: "kind/id" from Coming up, or a bare expense or vehicle id.
+  let [kind, id] = sub.includes('/') ? sub.split('/') : ['', sub];
+  const exp = id ? data.expenses.find(x => x.id === id && x.vehicleId === v.id) : null;
+  if (!kind && exp) kind = exp.type;
+  if (!kind && id === v.id) kind = 'coe';
+  const hl = { row: exp ? exp.id : null, panel: ['coe', 'roadtax', 'insurance', 'inspection', 'other'].includes(kind) ? kind : null };
+
+  const coe = Model.coeStatus(i, today);
+  const rt = Model.roadTaxStatus(data, v.id, today);
+  const ins = Model.insuranceStatus(data, v.id, today);
+  const insp = Model.inspectionDue(i, Model.expensesFor(data, v.id, 'inspection'), today);
+  const cell = (label, st, text, note, target) => h('li', { class: 'status-cell' },
+    h('span', { class: 'stat-label' }, label),
+    h('button', { type: 'button', class: 'btn btn-link status-link', 'aria-label': `${label}: ${text || 'not set'}. Go to the ${label.toLowerCase()} panel.`,
+      onClick: () => { const el = document.getElementById('own-' + target); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
+      statusChip(st, text)),
+    h('span', { class: 'muted xs' }, note || ''));
+
+  body.append(h('p', { class: 'lede m-0' },
+    [i.make, i.model].filter(Boolean).join(' ') || v.name,
+    i.vehicleNo ? ` (${i.vehicleNo})` : '',
+    coe ? (coe.daysLeft < 0 ? `: COE expired ${fmtDate(coe.expiryDate)}.` : `: ${coe.label} left on the COE, to ${fmtDate(coe.expiryDate)}.`) : '. Start with the car info from OneMotoring.'));
+
+  body.append(h('ul', { class: 'status-row', 'aria-label': 'Renewal status' },
+    cell('COE', coe, coe ? (coe.daysLeft < 0 ? 'Expired' : coe.label) : null, coe ? fmtDate(coe.expiryDate) : null, 'coe'),
+    cell('Road tax', rt, rt ? (rt.daysLeft < 0 ? 'Expired' : { ok: 'OK', soon: 'Due soon' }[rt.status]) : null, rt ? fmtDate(rt.expiry) : null, 'roadtax'),
+    cell('Insurance', ins, ins ? (ins.daysLeft < 0 ? 'Expired' : (ins.gaps.length ? 'Gap' : { ok: 'OK', soon: 'Due soon' }[ins.status])) : null, ins ? fmtDate(ins.expiry) : null, 'insurance'),
+    cell('Inspection', insp, insp ? { ok: 'OK', soon: 'Due soon', overdue: 'Overdue' }[insp.status] : null, insp ? fmtDate(insp.dueDate) : null, 'inspection')));
+
+  body.append(h('div', { class: 'grid own-top' }, specSheet(v, today), coePanel(v, data, today, hl)));
+  body.append(h('div', { class: 'grid grid-2' }, roadTaxPanel(v, data, today, hl), insurancePanel(v, data, today, hl)));
+  body.append(h('div', { class: 'grid grid-2' }, inspectionPanel(v, data, today, hl), otherPanel(v, data, hl)));
+
+  body.append(h('footer', { class: 'own-footer small' },
+    h('p', { class: 'm-0' }, h('strong', null, `Rules as of ${fmtDate(Model.SG_RULES.asOf)}, check OneMotoring.`),
+      ' Rebates, renewal rules, surcharges and late fees change from time to time. The app does not connect to OneMotoring.'),
+    h('ul', { class: 'cluster list-plain' }, LTA_LINKS.map(([label, href]) =>
+      h('li', null, h('a', { href, target: '_blank', rel: 'noopener' }, label, h('span', { class: 'visually-hidden' }, ' (opens in a new tab)')))))));
+
+  if (sub) revealHighlight((hl.row && document.getElementById('exp-' + hl.row)) || (hl.panel && document.getElementById('own-' + hl.panel)));
+});
+
+/* =====================================================================
+   VIEWS 11 · 06 YEAR IN REVIEW  year picker, monthly stacked bars, category totals
+   ===================================================================== */
+const CATEGORY_LABELS = { fuel: 'Fuel', service: 'Servicing', insurance: 'Insurance', roadtax: 'Road tax', coe: 'COE renewal', inspection: 'Inspection', other: 'Other' };
+let reviewYear = null;
+
+/** "+12% on 2025" style change, coloured: spending more is worse. */
+function changeEl(now, before, year) {
+  if (before == null) return null;
+  if (!before) return h('span', null, `Nothing recorded in ${year}`);
+  const pct = Math.round((now - before) / before * 100);
+  if (pct === 0) return h('span', null, `Same as ${year}`);
+  return h('span', null, h('em', { class: ['delta', pct > 0 ? 'worse' : 'better'] }, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`), ` on ${year} (${fmtMoney(before, 0)})`);
+}
+
+App.registerView('year', function renderYear(body) {
+  const data = Store.data, v = Store.vehicle(), today = App.today();
+  const thisYear = Number(today.slice(0, 4));
+  const years = [...new Set([thisYear, ...Model.yearsWithData(data, v.id)])].sort((a, b) => b - a);
+  if (!years.includes(reviewYear)) reviewYear = thisYear;
+  const year = reviewYear;
+  const ys = Model.yearSummary(data, v.id, year);
+  const prev = ys.prevYearTotal != null ? Model.yearSummary(data, v.id, year - 1) : null;
+  const unit = Units.label();
+
+  const pick = h('select', { id: 'year-pick', dataset: { focusKey: 'year-pick' }, value: String(year),
+    onChange: e => { reviewYear = Number(e.target.value); Store.refresh('year-pick'); } },
+  years.map(y => h('option', { value: String(y) }, y === thisYear ? `${y} (this year)` : String(y))));
+  const picker = h('div', { class: 'picker year-picker' }, h('label', { class: 'picker-label', for: 'year-pick' }, 'Year'), h('span', { class: 'picker-select' }, pick));
+
+  if (!ys.hasData) {
+    body.append(h('div', { class: 'split' }, h('p', { class: 'lede m-0' }, `${year} for ${v.name}.`), picker));
+    body.append(App.empty(`Nothing recorded for ${v.name} in ${year}. Fill-ups, service visits and ownership costs dated ${year} add up here.`));
+    return;
+  }
+
+  const ytd = year === thisYear ? ' so far' : '';
+  body.append(h('div', { class: 'split' },
+    h('p', { class: 'lede m-0' },
+      `${v.name} cost ${fmtMoney(ys.total, 0)} to run in ${year}${ytd}` +
+      (ys.km ? `, over ${fmtNum(ys.km)} km` : '') + '.'),
+    picker));
+
+  body.append(h('div', { class: 'grid grid-4 grid-ruled' },
+    App.stat({ label: `Spent in ${year}${ytd}`, value: fmtMoney(ys.total, 0), size: 'sm', tone: 'accent',
+      caption: changeEl(ys.total, ys.prevYearTotal, year - 1) || 'No earlier year to compare.' }),
+    App.stat({ label: 'Km driven', value: ys.km ? fmtNum(ys.km) : '—', unit: 'km', size: 'sm',
+      caption: prev && prev.km ? `${fmtNum(prev.km)} km in ${year - 1}` : 'From the odometer readings.' }),
+    App.stat({ label: 'Average efficiency', value: Units.format(ys.avgEfficiency), unit, size: 'sm',
+      caption: `${fmtNum(ys.litres, 1)} litres bought` }),
+    App.stat({ label: 'Running cost per km', value: ys.costPerKm != null ? fmtMoney(ys.costPerKm, 2) : '—', size: 'sm',
+      caption: ys.costPerKmInclCoe != null
+        ? (ys.totals.coe ? `${fmtMoney(ys.costPerKmInclCoe, 2)} including the COE renewal` : 'All costs except COE renewals (none this year).')
+        : 'Needs odometer readings in the year.' })));
+
+  // Monthly stacked bars
+  const cats = Model.YEAR_CATEGORIES.filter(c => ys.totals[c] > 0);
+  const chart = Charts.stackedBars({
+    title: `Spending by month, ${year}`, yLabel: App.config.currency,
+    categories: cats.map(c => ({ key: c, label: CATEGORY_LABELS[c] })),
+    bars: ys.byMonth.map((m, k) => ({ label: MONTHS_SHORT[k], values: m })),
+  });
+  Charts.toggleTable(chart, [['Month', ...cats.map(c => CATEGORY_LABELS[c]), 'Total'],
+    ...ys.byMonth.map((m, k) => [MONTHS_LONG[k], ...cats.map(c => fmtMoney(m[c])), fmtMoney(m.total)])]);
+
+  // Category totals
+  const rows = Model.YEAR_CATEGORIES.filter(c => ys.totals[c] > 0 || (prev && prev.totals[c] > 0));
+  const table = h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+    h('caption', null, 'Where it went'),
+    h('thead', null, h('tr', null,
+      h('th', { scope: 'col' }, 'Category'), h('th', { scope: 'col', class: 'num' }, 'Amount'), h('th', { scope: 'col', class: 'num' }, 'Share'),
+      prev ? h('th', { scope: 'col', class: 'num' }, `${year - 1}`) : null)),
+    h('tbody', null, rows.map(c => {
+      const share = ys.total ? ys.totals[c] / ys.total * 100 : 0;
+      return h('tr', null,
+        h('th', { scope: 'row', class: 'cat-cell' }, h('span', { class: 'sw', style: { background: `var(--c-${c})` } }), CATEGORY_LABELS[c]),
+        h('td', { class: 'num' }, fmtMoney(ys.totals[c])),
+        h('td', { class: 'num share-cell' }, h('span', { class: 'share-bar', 'aria-hidden': 'true', style: { width: `${share.toFixed(1)}%`, background: `var(--c-${c})` } }), `${fmtNum(share, share > 0 && share < 1 ? 1 : 0)}%`),
+        prev ? h('td', { class: 'num muted' }, fmtMoney(prev.totals[c], 0)) : null);
+    })),
+    h('tfoot', null,
+      h('tr', null, h('td', null, 'Total'), h('td', { class: 'num' }, fmtMoney(ys.total)), h('td', { class: 'num' }, '100%'),
+        prev ? h('td', { class: 'num' }, fmtMoney(prev.total, 0)) : null))));
+
+  const dep = ys.depreciation;
+  const depNote = dep != null
+    ? h('p', { class: 'notice' }, h('strong', null, `COE depreciation (non-cash): ${fmtMoney(dep, 0)}`),
+      ` a year. What the car loses in paper value, spread over its COE. No cash changes hands, so it is not in the total; with it, ${year} comes to ${fmtMoney(ys.total + dep, 0)}.`)
+    : h('p', { class: 'muted small m-0' }, 'COE depreciation appears here once the purchase price and COE dates are in Ownership.');
+
+  body.append(h('div', { class: 'grid grid-wide-narrow' }, chart, h('div', { class: 'stack' }, table, depNote)));
+  body.append(h('p', { class: 'muted small m-0' },
+    'Payments count in the year they were paid. Running cost per km leaves out COE renewals, which are a once-a-decade cost; ',
+    `efficiency is in ${unit}, over full-tank stretches ending in ${year}.`));
+});
 </script>
 </body>
 </html>

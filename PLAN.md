@@ -2,7 +2,7 @@
 
 A personal web app for tracking what a car costs to run in **Singapore**: fuel fill-ups, servicing, COE, road tax and insurance. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It looks like a motoring magazine, with section tabs down the side.
 
-**Status:** shell, Model, Store, Overview, Fuel, Trends and Garage built. Service, Ownership and Year in Review in progress.
+**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage.
 
 ## Technology
 
@@ -35,13 +35,18 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
                   vehicleNo, make, model, manufactureYear, engineCc, powerKw, colour,
                   originalRegDate, regDate, omv, arfPaid, parfEligible,
                   coeCategory: "A" | "B" | "C" | "D" | "E", coeQpPaid, coeStartDate, coeExpiryDate,
-                  coeTermYears: 10 | 5, coeRenewals, parfTier: "pre2023" | "2023" | "2026"
+                  coeTermYears: 10 | 5, coeRenewals, parfTier: "pre2023" | "2023" | "2026",
+                  parfTierAuto,                           // true: parfTier is worked out from the COE start date
+                  inspectionDueDate,                      // optional: the date on LTA's notice (overrides the estimate)
+                  pqp, pqpDate                            // the PQP last typed in the COE panel, and when
                 } } ],
   fuel:     [ { id, vehicleId, date, odometer, litres, cost, fullTank, missedPrevious, station, note } ],
   services: [ { id, vehicleId, templateId | null, name, kind: "replace" | "inspect",
                 intervalKm, intervalMonths, source: "default" | "manual" | "custom",
-                lastDoneDate, lastDoneKm, lastDoneEstimated, enabled, note } ],
-  serviceLog: [ { id, vehicleId, serviceId | null, date, odometer, cost, garage, note } ],
+                lastDoneDate, lastDoneKm, lastDoneEstimated, enabled, note,
+                lifeFromDate, lifeFromKm } ],             // optional: when a part with an expected life was fitted
+  serviceLog: [ { id, vehicleId, serviceIds: [ … ], serviceId (= serviceIds[0] | null), date, odometer, cost, garage, note,
+                  before: { [serviceId]: { lastDoneDate, lastDoneKm, lastDoneEstimated } } } ],
   expenses: [ { id, vehicleId, type: "insurance" | "roadtax" | "coe" | "inspection" | "other",
                 date, amount, coversFrom, coversTo, note,
                 details: { … per type, see Ownership section } } ]
@@ -50,6 +55,8 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
 
 - **Multiple vehicles** are supported from the start. Every record carries a `vehicleId`, and a vehicle picker in the masthead switches between cars. Most people will only ever have one, so with a single vehicle the picker just shows its name.
 - `services` holds the **schedule**: what is due and how often, e.g. "Engine oil, every 10,000 km or 12 months". `serviceLog` holds **what was done**. Logging a service against a schedule item moves that item's `lastDoneDate` / `lastDoneKm` forward.
+- A service visit can cover several schedule items (`serviceIds`). `before` keeps each ticked item's last-done state from just before the visit, so editing or deleting the visit can put the items back (to the latest other visit that covers them, or else to `before`). Items moved on by something later are left alone.
+- **Expense `details` per type:** road tax `{ months, lateFee }` (amount includes the late fee); insurance `{ insurer, policyNo, ncd, excess, cover: "comprehensive" | "tpft" | "tp" }` (`date` = date paid, `coversFrom/To` = the policy period); inspection `{ centre, result: "pass" | "fail" }`; COE renewal `{ termYears, pqp, lateFee, previous: { coeStartDate, coeExpiryDate, coeTermYears, coeRenewals, coeQpPaid } }` (amount = PQP + late fee; `coversFrom/To` = the new COE); other `{ category }` with the description in `note`.
 - `load()` passes saved data through `normalize()`. It fills in missing fields, drops records without the required numbers, removes duplicate ids and upgrades older `version`s, so saved data keeps loading when the format changes.
 
 ## Calculations (pure functions, no DOM)
@@ -86,9 +93,12 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`:
 4. **Service schedule and log.**
    - The schedule is a list of items, each with an interval in km and/or months, its last-done date and km, and its next-due status chip. A new vehicle starts with the **default maintenance schedule** (see that section). Each item shows a small source tag: "Default" for the general guideline or "Manual" once you have entered your owner's manual figure. You can switch items off and add your own.
    - "Log service" records the date, odometer, cost, garage and which schedule items were done, all in one visit, and moves those items forward.
-   - The service history lists every logged service, newest first.
+   - The service history lists every logged service, newest first, with edit and delete (both undoable; see the data model for how items are moved back).
+   - The schedule is sorted by urgency (overdue, due soon, OK, then by due date). Each row shows the interval in use (and whether it is the normal or severe guideline, your manual figure or your own item), last done, next due by km and date, an estimated date for km-based items, the "not logged yet, confirm" prompt and any expected-life hint. Switched-off items sit in a collapsed "Switched off" group. Defaults can't be deleted, only switched off; custom items can. Editing a manual item offers "go back to the general guideline". "Log done" on a row opens the log form with that item ticked.
+   - A "Next garage visit" box shows the first two grouped visits (`groupVisits`); everything already past due is merged into one "as soon as you can" visit.
+   - An odometer reading for a visit must fit between the readings before and after it, and not be below the logbook's starting reading.
 5. **Ownership (car info, COE, road tax, insurance, other costs).** See "Ownership: COE, road tax, insurance and car info" below. It has a car-info card, a COE panel, a road tax panel, an insurance panel, and a list of other costs (parking season, ERP top-ups, car wash, accessories) entered with type, date and amount.
-6. **Yearly summary.** A year picker. A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km. Shows the change against the previous year where there is one.
+6. **Yearly summary.** A year picker (this year plus every year with records, defaulting to this year). A stacked bar chart of spending per month, split into fuel, service, insurance, road tax, COE and other. A table of category totals and the share of each. Key figures: km driven, litres, average efficiency and running cost per km (without COE renewals, and with them). Shows the change against the previous year where there is one, in the total and per category. COE depreciation is a separate non-cash note under the table. A year with no records shows an empty state.
 7. **Vehicles and settings.** Add, edit or remove a vehicle (removing asks first, takes its records with it, and can be undone). Editing the engine or timing drive adds default schedule items that now apply and drops untouched defaults that no longer do; changing "short trips / heavy traffic" switches default items between the normal and severe intervals (manual and custom items are kept); changing the start odometer or purchase date moves items not yet logged with it. Choose the currency symbol, efficiency unit and warning thresholds. **Backup:** export downloads `vehicle-logbook-YYYY-MM-DD.json`. Import checks the file, asks before replacing your data, and can be undone. A CSV export of the fuel log (active vehicle, with both L/100 km and km/L per stretch) is on the Fuel tab and in the Garage.
 8. **Two-tab sync.** The `storage` event reloads the data and redraws, so two open tabs don't overwrite each other.
 9. **Input checks.** Numbers must be positive. An odometer reading has to fit between the readings before and after it in date order. Fill-up and purchase dates can't be in the future, and a vehicle's starting odometer can't be above its lowest logged reading. Clear inline messages explain what is wrong, and nothing is saved until the form is valid.
@@ -155,7 +165,8 @@ Shown like a magazine "spec sheet" box:
 - **Registration:** original registration date, registration date, **car age** (computed from the original registration date, e.g. "6 yrs 3 mths").
 - **Upfront costs:** OMV, ARF paid, purchase price (optional), PARF eligibility (yes / no).
 - **COE:** category (A–E), QP paid, start date, expiry date, term (10 or 5 years), number of renewals.
-- **Status chips** under the card: COE expiry, road tax expiry, insurance expiry and inspection due, each coloured OK / Due soon / Overdue.
+- **Status chips** above the card: COE expiry, road tax expiry, insurance expiry and inspection due, each coloured OK / Due soon / Overdue (insurance shows "Gap" when cover has a gap). Each jumps to its panel.
+- The PARF rebate schedule can be set by hand or left on "work it out from the COE start date" (`parfTierAuto`). Purchase price can also be edited here (it is stored on the vehicle).
 
 ### COE
 
@@ -174,24 +185,27 @@ Shown like a magazine "spec sheet" box:
     - From the 2nd bidding exercise in Feb 2023 to the 1st in Feb 2026: 75%, 70%, 65%, 60%, 55%, 50% over the same age bands, with a cap of **S$60,000**.
     - Before Feb 2023: 75% down to 50%, with no cap.
   - **Paper value** = COE rebate + PARF rebate. After renewal, the PARF rebate is nil.
-  - It is shown as a small chart of paper value falling over the COE term, with "today" marked.
+  - It is shown as a small chart of paper value falling over the COE term, with "today" marked (a `markers` option on `Charts.line`).
+- **PQP** is typed into the COE panel and kept on the car info (`pqp`, `pqpDate`), so the renewal costs stay on show until a newer PQP is entered.
+- **Recording a renewal** (date, 10 or 5 years, PQP paid pre-filled from the PQP, late fee if after expiry, new start pre-filled with the 1st of the next month, or the day after expiry for a late renewal, and new expiry) adds a `coe` expense and moves the car info on: new start, expiry and term, renewals + 1, and QP paid = the PQP paid (so the COE rebate uses it). Deleting that renewal puts the old COE dates back if it is still the current one. The button is disabled when the car must be deregistered or disposed of.
 - **COE depreciation:** (purchase price − paper value at the end of the term) ÷ years. This shows in the yearly summary as "COE depreciation (non-cash)". It needs `purchasePrice`; without it, the line is hidden.
 
 ### Road tax
 
 - **Payment record:** date paid, amount, period (**6 or 12 months**), from / to dates and any late fee. Saved as an expense with `type: "roadtax"` and `details: { months, lateFee }`.
 - **Next expiry** = the latest `coversTo`. The first one can be typed in from OneMotoring's "Enquire road tax expiry date".
-- **Reminder** 30 days before expiry (`warnDays`). Shows the **readiness checklist** LTA requires, done at least 1 working day before renewing:
-  - ☐ **Insurance** covers the whole new road tax period. The app checks this against the insurance records and warns: "Your policy ends 3 Mar, before the road tax period ends."
+- **Reminder** 30 days before expiry (`warnDays`). Shows the **readiness checklist** LTA requires, done at least 1 working day before renewing (always shown in the panel):
+  - ☐ **Insurance** covers the whole new road tax period (checked for the next 12 months, and for 6 months if 12 fails). A gap in the *current* road tax period also shows as a warning in the road tax and insurance panels. The app checks this against the insurance records and warns: "Your policy ends 3 Mar, before the road tax period ends."
   - ☐ **Inspection passed**, if one is due (see Inspection).
-  - ☐ No outstanding fines (a manual tick).
+  - ☐ No outstanding fines (a manual tick, kept only until the page is reloaded and never saved).
+- **Payment form:** from defaults to the day after the last expiry, to follows from + period until edited, and the late fee is pre-filled from the late-fee table when the payment date is after the last expiry.
 - **Expected amount:** the last 12-month amount paid, adjusted by the **age surcharge** for cars over 10 years (10% at more than 10 years, 20% at 11, 30% at 12, 40% at 13, 50% at 14 and over). For a 6-month period it's half. Shown as an estimate, e.g. "≈ S$1,068 (incl. 20% age surcharge)".
 - **Late renewal fees** (if the expiry date has passed): S$10–50 within 1 month, S$60–100 within 1–2.5 months, S$80–120 beyond 2.5 months, and S$230–270 beyond 3 months, by engine size. Also a reminder that using a car with expired road tax can bring a fine of up to S$2,000.
 
 ### Insurance
 
 - **Policy record:** insurer, policy no., start and end dates, premium paid, **NCD %**, excess, and cover type (comprehensive / third party fire & theft / third party). Saved as an expense with `type: "insurance"`, `details: { insurer, policyNo, ncd, excess, cover }`.
-- **Reminder** 30 days before the end date. Shows the premium history (a line per year) and the NCD trend, so a renewal quote can be compared at a glance.
+- **Reminder** 30 days before the end date. Shows the premium history (a table row per policy) with premium and NCD sparklines once there are two policies, so a renewal quote can be compared at a glance. A new policy is pre-filled from the last one (insurer, cover, NCD, excess, starting the day after it ended).
 - **Gap check:** a warning if the policies leave a gap or don't cover the current road tax period.
 
 ### Inspection (LTA periodic inspection)
@@ -199,7 +213,13 @@ Shown like a magazine "spec sheet" box:
 - **Rule by car age** (from the original registration date): under 3 years, none; 3 to 10 years, **every 2 years**; over 10 years, **every year**.
 - **Next due date** is worked out from the original registration date and the last logged inspection. It can be overwritten with the date on LTA's notice, because LTA's own date always wins.
 - **Reminder** 3 months before it's due, when LTA sends its notice. The app also warns that an inspection done more than 3 months before the due date doesn't count for road tax renewal.
-- **Logging an inspection** (date, centre, fee, pass / fail) saves it as an expense with `type: "inspection"` and moves the due date forward.
+- **Logging an inspection** (date, centre, fee, pass / fail) saves it as an expense with `type: "inspection"` and moves the due date forward (a fail does not).
+
+### Other costs
+
+- Type (parking season, ERP top-up, car wash, accessories, repairs, tyres, fines, other), date, amount and a description, listed by year with a yearly subtotal. Saved as `type: "other"`, `details: { category }`.
+- The tab ends with "Rules as of <date>, check OneMotoring" and links to the LTA pages in Sources (opening in a new tab).
+- Overview "Coming up" links for ownership items go to `#ownership/<kind>/<id>` (COE and inspection both carry the vehicle id); the panel, and the record's row where there is one, is highlighted and scrolled into view. Service links go to `#service/<serviceId>`.
 
 **Sources (LTA OneMotoring, read Dec 2026):** [Inspection](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/inspection.html), [COE renewal](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/coe-renewal.html), [Road tax](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/road-tax.html), [PARF and COE rebates](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/rebates/parf-coe-rebate.html), [LTA: revised PARF schedule (Feb 2026)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/2/news-releases/revision-parf-rebate-schedule-cap.html).
 
