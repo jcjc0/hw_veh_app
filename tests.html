@@ -130,7 +130,8 @@
           'serviceStatus', 'applyServiceLog', 'groupVisits', 'carAge', 'coeStatus', 'coeRenewalCost', 'coeRenewalNotes',
           'coeRebate', 'parfRebate', 'paperValue', 'paperValueSeries', 'coeDepreciationPerYear', 'roadTaxSurchargePct',
           'roadTaxEstimate', 'roadTaxLateFee', 'coeLateFee', 'inspectionDue', 'insuranceGaps', 'renewals', 'yearSummary',
-          'yearsWithData', 'stamp', 'merge', 'sameSyncData', 'syncPayload'].forEach(k => assertTrue(k in M, 'missing ' + k));
+          'yearsWithData', 'stamp', 'merge', 'sameSyncData', 'syncPayload',
+          'usualStation', 'lastPricePerLitre', 'usualFillGap', 'odometerEstimate', 'fillupNudge'].forEach(k => assertTrue(k in M, 'missing ' + k));
       });
       it('DEFAULT_SETTINGS', () => {
         assertEqual([M.DEFAULT_SETTINGS.currency, M.DEFAULT_SETTINGS.efficiencyUnit, M.DEFAULT_SETTINGS.warnDays, M.DEFAULT_SETTINGS.warnKm], ['S$', 'l100', 30, 1000]);
@@ -340,6 +341,93 @@
       });
       it('below the starting odometer is rejected', () => {
         assertEqual(fields(M.validateFuel(d, Object.assign({}, base, { date: '2025-12-01', odometer: 8000 }))), ['odometer']);
+      });
+    });
+
+    describe('Quick logging helpers', () => {
+      // fills(list): one fill per entry, a week apart unless `day` (offset from 2026-01-01) is given
+      const fills = list => list.map((o, i) => Object.assign({
+        id: 'q' + i, vehicleId: 'v1', date: M.addDays('2026-01-01', o.day !== undefined ? o.day : i * 7),
+        odometer: 10000 + i * 500, litres: 40, cost: 100, fullTank: true, station: '',
+      }, o));
+      const qd = (fuel, serviceLog) => ({ vehicles: [{ id: 'v1', name: 'Car' }], fuel: fuel || [], serviceLog: serviceLog || [] });
+      const st = names => qd(fills(names.map(s => ({ station: s }))));
+
+      it('usualStation: null with no data, unknown vehicle or no stations', () => {
+        assertEqual(M.usualStation(M.emptyData(), 'v1'), null);
+        assertEqual(M.usualStation(st(['Shell']), 'v2'), null);
+        assertEqual(M.usualStation(st(['', '  ']), 'v1'), null);
+      });
+      it('usualStation groups case- and space-insensitively, keeps latest spelling', () => {
+        assertEqual(M.usualStation(st(['Shell', 'esso', ' shell ', 'Esso', 'SHELL']), 'v1'), 'SHELL');
+        assertEqual(M.usualStation(st(['Caltex  Jurong', 'Esso', ' caltex jurong']), 'v1'), 'caltex jurong');
+      });
+      it('usualStation ties go to the most recently used', () => {
+        assertEqual(M.usualStation(st(['Shell', 'Esso', 'Esso', 'Shell']), 'v1'), 'Shell');
+        assertEqual(M.usualStation(st(['Esso', 'Shell', 'Shell', 'Esso']), 'v1'), 'Esso');
+      });
+      it('usualStation looks at the last 10 fills that name a station', () => {
+        const names = ['Esso', 'Esso', 'Esso', 'Esso', 'Esso', 'Esso', 'Shell', '', 'Shell', 'Shell', '', 'Shell', 'Shell'];
+        assertEqual(M.usualStation(st(names), 'v1'), 'Shell', '5 Esso + 5 Shell in window: tie -> Shell');
+        assertEqual(M.usualStation(st(names.slice(0, 11)), 'v1'), 'Esso');
+      });
+      it('lastPricePerLitre', () => {
+        assertEqual(M.lastPricePerLitre(M.emptyData(), 'v1'), null);
+        assertClose(M.lastPricePerLitre(qd(fills([{ litres: 40, cost: 100 }, { litres: 10, cost: 30, fullTank: false }])), 'v1'), 3, 1e-9, 'partial tank counts');
+        assertClose(M.lastPricePerLitre(qd(fills([{ litres: 40, cost: 100 }, { litres: 0, cost: 30 }])), 'v1'), 2.5, 1e-9, 'zero litres skipped');
+        assertClose(M.lastPricePerLitre(qd(fills([{ litres: 40, cost: 100 }, { litres: 20, cost: 0 }])), 'v1'), 2.5, 1e-9, 'zero cost skipped');
+        assertEqual(M.lastPricePerLitre(qd(fills([{ litres: 0, cost: 10 }])), 'v1'), null);
+      });
+      it('usualFillGap: median of non-zero gaps, odd and even counts', () => {
+        assertEqual(M.usualFillGap(M.emptyData(), 'v1'), null);
+        assertEqual(M.usualFillGap(qd(fills([{ day: 0 }, { day: 10 }, { day: 10 }, { day: 20 }, { day: 34 }])), 'v1'), 10, 'same-day gap ignored');
+        assertEqual(M.usualFillGap(qd(fills([{ day: 0 }, { day: 10 }, { day: 30 }])), 'v1'), 15);
+        assertEqual(M.usualFillGap(qd(fills([{ day: 0 }, { day: 5 }, { day: 5 }])), 'v1'), null, 'only one non-zero gap');
+      });
+      it('usualFillGap uses the last 10 gaps', () => {
+        const days = [0]; [2, 2, 2, 2, 2, 2, 100, 100, 100, 100, 100].forEach(g => days.push(days[days.length - 1] + g));
+        assertEqual(M.usualFillGap(qd(fills(days.map(day => ({ day })))), 'v1'), 51);
+      });
+
+      const od = (fuel, log) => qd(fuel.map((f, i) => Object.assign({ id: 'o' + i, vehicleId: 'v1', litres: 30, cost: 80 }, f)),
+        (log || []).map((l, i) => Object.assign({ id: 'l' + i, vehicleId: 'v1', cost: 0 }, l)));
+      it('odometerEstimate: null without a reading or a rate', () => {
+        assertEqual(M.odometerEstimate(M.emptyData(), 'v1', T), null);
+        assertEqual(M.odometerEstimate(od([{ date: '2026-11-01', odometer: 10000 }]), 'v1', T), null);
+      });
+      it('odometerEstimate projects and rounds to the nearest 50', () => {
+        const d = od([{ date: '2026-11-01', odometer: 10000 }, { date: '2026-11-11', odometer: 10400 }]);
+        assertEqual(M.odometerEstimate(d, 'v1', '2026-11-20'), { km: 10750, from: 10400, date: '2026-11-11', rate: 40 });
+      });
+      it('odometerEstimate never goes below the last reading', () => {
+        const at = o => M.odometerEstimate(od([{ date: '2026-11-01', odometer: 10000 }, { date: '2026-11-11', odometer: o }]), 'v1', '2026-11-11').km;
+        assertEqual(at(10420), 10450, 'rounds down below from -> up to next 50');
+        assertEqual(at(10380), 10400);
+        assertEqual(at(10450), 10450);
+      });
+      it('odometerEstimate uses service log readings and ignores future records', () => {
+        const d = od([{ date: '2026-11-01', odometer: 10000 }, { date: '2026-11-11', odometer: 10400 }, { date: '2026-12-01', odometer: 99999 }],
+          [{ date: '2026-11-15', odometer: 10700 }, { date: '2026-12-05', odometer: 99999 }]);
+        assertEqual(M.odometerEstimate(d, 'v1', '2026-11-20'), { km: 10950, from: 10700, date: '2026-11-15', rate: 50 });
+      });
+      it('odometerEstimate takes the highest reading on the latest date', () => {
+        const d = od([{ date: '2026-11-01', odometer: 10000 }, { date: '2026-11-11', odometer: 10400 }], [{ date: '2026-11-11', odometer: 10450 }]);
+        assertEqual(M.odometerEstimate(d, 'v1', '2026-11-21'), { km: 10900, from: 10450, date: '2026-11-11', rate: 45 });
+      });
+
+      const nd = extra => qd(fills([{ day: 304 }, { day: 314 }, { day: 324 }, { day: 334, id: 'last' }].concat(extra || [])));
+      it('fillupNudge: null with no fills or no usual gap', () => {
+        assertEqual(M.fillupNudge(M.emptyData(), 'v1', T), null);
+        assertEqual(M.fillupNudge(qd(fills([{ day: 0 }, { day: 10 }])), 'v1', T), null);
+      });
+      it('fillupNudge only above 1.5x the usual gap', () => {
+        assertEqual(M.usualFillGap(nd(), 'v1'), 10);
+        assertEqual(M.fillupNudge(nd(), 'v1', '2026-12-16'), null, 'exactly 1.5x');
+        assertEqual(M.fillupNudge(nd(), 'v1', '2026-12-17'), { lastDate: '2026-12-01', lastId: 'last', days: 16, usualGap: 10 });
+      });
+      it('fillupNudge ignores fills dated after today', () => {
+        const n = M.fillupNudge(nd([{ day: 353 }]), 'v1', '2026-12-17');
+        assertEqual([n && n.lastDate, n && n.days], ['2026-12-01', 16]);
       });
     });
 

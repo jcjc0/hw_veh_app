@@ -4,9 +4,9 @@ A personal web app for tracking what a car costs to run in Singapore: fuel fill-
 
 ## Features by tab
 
-**01 Overview** (the "cover"). Headline figures for the latest fuel efficiency, cost per km this year and spend this year, plus a COE countdown strip. A "Coming up" panel lists services, COE expiry, road tax, insurance, inspection and season parking dates that are due soon (amber) or overdue (red), each linking to its entry. Below it: a small efficiency trend and the last three fill-ups.
+**01 Overview** (the "cover"). Headline figures for the latest fuel efficiency, cost per km this year and spend this year, plus a COE countdown strip. A "Coming up" panel lists services, COE expiry, road tax, insurance, inspection and season parking dates that are due soon (amber) or overdue (red), each linking to its entry. Below it: a small efficiency trend and the last three fill-ups. On a phone a big "Log a fill-up" button sits at the top, and when it's been well over your usual gap since the last fill-up a dismissible "Forgot one?" note appears.
 
-**02 Fuel.** Log fill-ups with date, odometer, litres, total cost, full tank (on by default), "missed previous", and optional station and note. Price per litre is shown as you type. The table lists entries newest first with the efficiency and cost per km of each full-to-full stretch. Entries can be edited and deleted (with undo). The fuel log can be exported as CSV.
+**02 Fuel.** Log fill-ups with date, odometer, litres, total cost, full tank (on by default), "missed previous", and optional station and note. Price per litre is shown as you type, against last time's. A new fill-up starts with today's date, your usual station and "full tank" filled in; the odometer is left for you, with an estimate from your usual driving as a hint. On a phone the form fills the screen and shows the four main fields, with the rest under "More". The installed app's icon has a "Log a fill-up" shortcut (long-press it, on Android and desktop). The table lists entries newest first with the efficiency and cost per km of each full-to-full stretch. Entries can be edited and deleted (with undo). The fuel log can be exported as CSV.
 
 **03 Trends.** SVG line charts of efficiency over time (with a rolling average of the last 5 stretches) and of price per litre, over 6 months, 1 year or all time. Needs at least two full fills. Every chart can also be shown as a table.
 
@@ -56,6 +56,7 @@ and visit http://localhost:8770/.
 - `vlog-data`: all vehicles and records, as one JSON object.
 - `vlog-theme`: the theme choice (`light` or `dark`; absent means follow the system).
 - `vlog-data-unreadable`: only created if saved data ever fails to parse; the unreadable copy is kept there instead of being overwritten.
+- `vlog-nudge-dismissed`: which car's "Forgot a fill-up?" note you dismissed (this device only).
 
 With Dropbox connected, the sync keys `vlog-dropbox`, `vlog-sync` and `vlog-presync` are kept too (see `PLAN.md`), and a copy of the logbook lives in your Dropbox at `Apps/The Logbook/logbook.json`.
 

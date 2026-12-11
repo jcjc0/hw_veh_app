@@ -2,7 +2,7 @@
 
 A personal web app for tracking what a car costs to run in **Singapore**: fuel fill-ups, servicing, COE, road tax and insurance. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It looks like a motoring magazine, with section tabs down the side.
 
-**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage. v4.0 (installable, offline, Dropbox sync) is built; v4.1 (quick logging) and v4.2 (photos, claims, closing the books) are planned. See "Version 4 plan".
+**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage. v4.0 (installable, offline, Dropbox sync) and v4.1 (quick logging) are built; v4.2 (photos, claims, closing the books) is planned. See "Version 4 plan".
 
 ## Technology
 
@@ -23,7 +23,7 @@ A personal web app for tracking what a car costs to run in **Singapore**: fuel f
 
 Everything is stored as one JSON object under the localStorage key `vlog-data`. Other keys:
 - `vlog-theme` (`light` / `dark`, absent = follow the system) and `vlog-data-unreadable` (a copy of saved data that could not be parsed, kept so the next save doesn't destroy it).
-- Sync (v4.0), all per device and never synced: `vlog-dropbox` (Dropbox tokens and account name), `vlog-dropbox-pending` (the PKCE verifier while connecting), `vlog-sync` (`{rev, lastSync, dirty, firstDone}`), `vlog-presync` (this device's copy from just before its first merge, for "Undo merge"), `vlog-ios-hint` (the iPhone "Add to Home Screen" note was dismissed). `vlog-dropbox-key` is a local-testing aid read only on localhost.
+- Sync (v4.0), all per device and never synced: `vlog-dropbox` (Dropbox tokens and account name), `vlog-dropbox-pending` (the PKCE verifier while connecting), `vlog-sync` (`{rev, lastSync, dirty, firstDone}`), `vlog-presync` (this device's copy from just before its first merge, for "Undo merge"), `vlog-ios-hint` (the iPhone "Add to Home Screen" note was dismissed). Quick logging (v4.1), per device: `vlog-nudge-dismissed` (`{vehicleId: id of the latest fill-up when its "Forgot one?" note was dismissed}`). `vlog-dropbox-key` is a local-testing aid read only on localhost.
 
 ```
 {
@@ -298,7 +298,7 @@ Shown like a magazine "spec sheet" box:
 - **Model tests:** serve the folder (`python -m http.server 8770`) and open `http://localhost:8770/tests.html`. It reads the Model from `index.html` (so it can't run from `file://`; it says so) and must show 0 failed (page title `PASS`). Add a test there for every Model change.
 - Both themes look right, and so does a narrow window.
 
-## Version 4 plan (agreed Dec 2026; v4.0 built, v4.1 and v4.2 not built yet)
+## Version 4 plan (agreed Dec 2026; v4.0 and v4.1 built, v4.2 not built yet)
 
 v4 makes the logbook safe and available on every device you use, then quicker to fill in, then fills the gaps. It ships in three stages, each usable on its own and tagged (`v4.0`, `v4.1`, `v4.2`).
 
@@ -351,6 +351,12 @@ v4 makes the logbook safe and available on every device you use, then quicker to
 - **Pre-fills:** today's date, your usual station, the last price per litre (for the readout) and "full tank" ticked. **The odometer is never filled in:** it shows a hint ("about 93,250 km") from your usual driving, because a wrong saved reading spoils every efficiency figure after it.
 - **Nudge:** when it's been more than 1.5 times your usual gap since the last fill-up, the Overview shows a dismissible "No fill-up logged since 12 Nov. Forgot one?" until you log one.
 - Not included: receipt scanning (heavy, often a paid service) and push notifications (need a server; limited on iPhone).
+
+**v4.1 as built:**
+- **Model:** `usualStation` (most used of the last 10 named stations, ignoring case; ties go to the most recent), `lastPricePerLitre`, `usualFillGap` (median of the last 10 gaps between fill-ups, same-day gaps ignored; needs 2), `odometerEstimate` (latest reading plus `kmPerDay` times the days since, to the nearest 50 km and never below that reading) and `fillupNudge` (more than 1.5 times the usual gap since the last fill-up), each with tests.
+- **Shortcut:** the manifest's "Log a fill-up" shortcut opens `#fuel/log`, which shows the Fuel tab with the form open and swaps the address to `#fuel`, so a reload or Back doesn't reopen it.
+- **Form:** date, odometer, litres and total cost come first; full tank, missed previous, station and note sit under a "More" fold, closed at phone widths (its summary shows "Full tank · Esso Pasir Ris") and open on wider screens or when an edited fill-up has something unusual there. An error inside the fold opens it. At phone widths (720 px and below) the form fills the screen with Cancel / Save pinned to the bottom. A new fill-up focuses the odometer (number keypad). The readout shows last time's price per litre, an estimate of the cost (or litres) once one of them is typed, and the new price against last time's once both are.
+- **Overview:** at phone widths a full-width "+ Log a fill-up" button sits above the standfirst. The nudge ("No fill-up logged since 11 Dec. Forgot one? You usually fill up every 11 days.") sits there too, at all widths, with Log a fill-up (wide screens only, as the big button does it on a phone) and Dismiss. Dismissing it is remembered on this device (`vlog-nudge-dismissed`) until the next fill-up is logged.
 
 ### v4.2: photos, claims and closing the books
 

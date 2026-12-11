@@ -826,6 +826,43 @@ img, svg { max-width: 100%; }
 .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }
 .modal .form-actions { margin-top: var(--space-2); }
 
+/* --- Quick logging (v4.1): the fill-up form's "More" fold, full screen on a phone --- */
+.form-more { border-top: 1px solid var(--rule); padding-top: var(--space-3); }
+.form-more > summary {
+  cursor: pointer;
+  font: 700 var(--fs-sm)/1.3 var(--sans);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.form-more > summary:hover { color: var(--accent); }
+.form-more-note { margin-left: .5em; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.form-more[open] .form-more-note { display: none; }
+.form-more[open] > summary { margin-bottom: var(--space-3); }
+.only-narrow { display: none !important; }
+.quick-log { width: 100%; justify-content: center; padding-block: .85rem; font-size: 1.05rem; }
+.nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+@media (max-width: 720px) {
+  .only-narrow { display: revert !important; }
+  .hide-narrow { display: none !important; }
+  .quick-log.only-narrow { display: flex !important; }
+  .modal.is-quick {
+    width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; inset: 0;
+    border-top-width: 0;
+  }
+  .modal.is-quick .modal-head { position: sticky; top: 0; z-index: 2; background: var(--paper); border-top: 4px solid var(--accent); }
+  .modal.is-quick .form-actions {
+    position: sticky; bottom: 0; z-index: 2;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
+    background: var(--paper);
+    border-top: 1px solid var(--ink);
+  }
+  .modal.is-quick .form-actions .btn { flex: 1 1 0; justify-content: center; }
+  .modal.is-quick .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); }
+}
+
 /* --- Charts --- */
 .chart { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
 .chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
@@ -1384,6 +1421,14 @@ img, svg { max-width: 100%; }
  *                                    totalLitres, totalCost, recent:[last 3 fills, newest first]}
  *   kmPerDay(data, vehicleId, today) -> number|null  (fuel + service readings in last 90 days; all if < 3; null if < 2)
  *   validateFuel(data, entry)    -> [{field, message}]  (empty = valid). entry {id?, vehicleId, date, odometer, litres, cost}
+ *   usualStation(data, vehicleId) -> string|null  (most frequent station of the last 10 fills naming one, grouped
+ *                                    case/space-insensitively; ties -> most recently used; spelling from its latest fill)
+ *   lastPricePerLitre(data, vehicleId) -> number|null  (cost / litres of the latest fill with both > 0)
+ *   usualFillGap(data, vehicleId) -> number|null  (median days between fills, last 10 non-zero gaps; null if < 2)
+ *   odometerEstimate(data, vehicleId, today) -> {km, from, date, rate} | null  (latest reading <= today + kmPerDay x days,
+ *                                    rounded to nearest 50, never below `from` (then from rounded up to 50); null if no rate)
+ *   fillupNudge(data, vehicleId, today) -> {lastDate, lastId, days, usualGap} | null  (only when days since the latest
+ *                                    fill <= today is more than 1.5 x usualFillGap)
  *
  * Service
  *   serviceStatus(service, odometer, kmPerDay, today, settings, vehicle)
@@ -2105,6 +2150,69 @@ const Model = (() => {
     return km / days;
   }
 
+  /* quick-logging helpers (v4.1) */
+
+  function usualStation(data, vid) {
+    const recent = fuelFor(data, vid).filter(r => str(r.station).trim() !== '').slice(-10);
+    const groups = new Map();
+    recent.forEach((r, i) => {
+      const name = str(r.station).trim().replace(/\s+/g, ' ');
+      const key = name.toLowerCase();
+      const g = groups.get(key) || { count: 0, last: -1, name };
+      g.count++; g.last = i; g.name = name;
+      groups.set(key, g);
+    });
+    let best = null;
+    groups.forEach(g => { if (!best || g.count > best.count || (g.count === best.count && g.last > best.last)) best = g; });
+    return best ? best.name : null;
+  }
+
+  function lastPricePerLitre(data, vid) {
+    const recs = fuelFor(data, vid);
+    for (let i = recs.length - 1; i >= 0; i--) {
+      const l = posNum(recs[i].litres), c = posNum(recs[i].cost);
+      if (l !== null && c !== null) return c / l;
+    }
+    return null;
+  }
+
+  function usualFillGap(data, vid) {
+    const recs = fuelFor(data, vid);
+    const gaps = [];
+    for (let i = 1; i < recs.length; i++) {
+      const d = daysBetween(recs[i - 1].date, recs[i].date);
+      if (d > 0) gaps.push(d);
+    }
+    const last = gaps.slice(-10).sort((a, b) => a - b);
+    if (last.length < 2) return null;
+    const mid = Math.floor(last.length / 2);
+    return last.length % 2 ? last[mid] : (last[mid - 1] + last[mid]) / 2;
+  }
+
+  function odometerEstimate(data, vid, today) {
+    if (!isDate(today)) return null;
+    const readings = odometerReadings(data, vid).filter(r => r.date <= today);
+    if (!readings.length) return null;
+    const date = readings[readings.length - 1].date;
+    const from = Math.max.apply(null, readings.filter(r => r.date === date).map(r => r.odometer));
+    const rate = kmPerDay(data, vid, today);
+    if (rate === null) return null;
+    let km = Math.round((from + rate * daysBetween(date, today)) / 50) * 50;
+    if (km < from) km = Math.ceil(from / 50) * 50;
+    return { km, from, date, rate };
+  }
+
+  function fillupNudge(data, vid, today) {
+    if (!isDate(today)) return null;
+    const recs = fuelFor(data, vid).filter(r => r.date <= today);
+    if (!recs.length) return null;
+    const last = recs[recs.length - 1];
+    const usualGap = usualFillGap(data, vid);
+    const days = daysBetween(last.date, today);
+    if (usualGap === null || !(days > 1.5 * usualGap)) return null;
+    return { lastDate: last.date, lastId: last.id, days, usualGap };
+  }
+
   function validateFuel(data, entry) {
     const e = isObj(entry) ? entry : {};
     const errors = [];
@@ -2733,6 +2841,7 @@ const Model = (() => {
     findVehicle, fuelFor, servicesFor, serviceLogFor, expensesFor,
     isDate, todayStr, addDays, addMonths, daysBetween, monthsBetween, formatDate, formatNum,
     currentOdometer, efficiencyStretches, rollingAverage, fuelSummary, kmPerDay, validateFuel,
+    usualStation, lastPricePerLitre, usualFillGap, odometerEstimate, fillupNudge,
     serviceStatus, applyServiceLog, groupVisits,
     carAge, coeExpiry, coeStatus, coeRenewalCost, coeRenewalNotes, coeRebate, parfRebate, paperValue,
     paperValueSeries, coeDepreciationPerYear, roadTaxSurchargePct, roadTaxEstimate, roadTaxLateFee,
@@ -3297,7 +3406,9 @@ function setFieldErrors(form, errors = {}) {
     err.textContent = msg;
     err.hidden = false;
     el.setAttribute('aria-invalid', 'true');
-    const ids = new Set((el.getAttribute('aria-describedby') || '').split(' ').filter(Boolean));
+    const fold = el.closest('details');   // e.g. the fill-up form's "More": show the field with the error
+    if (fold) fold.open = true;
+    const ids =new Set((el.getAttribute('aria-describedby') || '').split(' ').filter(Boolean));
     ids.add(err.id);
     el.setAttribute('aria-describedby', [...ids].join(' '));
     first = first || el;
@@ -3369,15 +3480,18 @@ function field({ label, name, type = 'text', value, hint, required = false, opti
 }
 
 /**
- * App.openForm(title, formEl, { submitLabel, cancelLabel, danger, validate, kicker })
+ * App.openForm(title, formEl, { submitLabel, cancelLabel, danger, validate, kicker, quick, focus })
  *   -> Promise<{ action: 'submit', data, form } | { action: 'cancel' }>
  * formEl: a <form> (or any element, which gets wrapped in one). If it has no .form-actions,
  * Cancel / Save buttons are appended. validate(data, form) -> { field: message } keeps it open.
+ * quick: true opens it full screen on a phone with Save pinned to the bottom. focus: name of the
+ * control to focus first (default: the first one).
  */
 let formSession = null;
-App.openForm = function (title, formEl, { submitLabel = 'Save', cancelLabel = 'Cancel', danger = false, validate, kicker } = {}) {
+App.openForm = function (title, formEl, { submitLabel = 'Save', cancelLabel = 'Cancel', danger = false, validate, kicker, quick = false, focus } = {}) {
   const dlg = $('#form-dialog');
   if (formSession) formSession.finish({ action: 'cancel' });
+  dlg.classList.toggle('is-quick', !!quick);
   let form = formEl;
   if (!(form instanceof HTMLFormElement)) form = h('form', { class: 'form' }, formEl);
   form.classList.add('form');
@@ -3419,7 +3533,8 @@ App.openForm = function (title, formEl, { submitLabel = 'Save', cancelLabel = 'C
     // A late "close" from the previous form must not cancel this one (the dialog is open again by then).
     dlg.addEventListener('close', () => { if (!dlg.open) finish({ action: 'cancel' }); }, opt);
     dlg.showModal();
-    const first = form.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+    const first = (focus && form.elements[focus]) ||
+      form.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
     (first || form.querySelector('button[type=submit]')).focus();
   });
 };
@@ -4710,32 +4825,58 @@ function openFuelForm(rec) {
   const v = Store.vehicle();
   if (!v) return;
   const editing = !!rec;
+  const today = App.today();
   const others = Model.fuelFor(Store.data, v.id).filter(r => !rec || r.id !== rec.id);
   const last = others[others.length - 1];
   const readout = h('output', { class: 'ppl-readout', 'aria-live': 'polite' }, '—');
+  // Pre-fills for a new fill-up. The odometer is never filled in, only hinted: a wrong saved
+  // reading would spoil every efficiency figure after it.
+  const lastPrice = editing ? null : Model.lastPricePerLitre(Store.data, v.id);   // editing: "last time" could be this very record
+  const est = editing ? null : Model.odometerEstimate(Store.data, v.id, today);
+  const station = rec ? rec.station : (Model.usualStation(Store.data, v.id) || '');
+  const odoHint = est
+    ? `About ${fmtNum(est.km)} km by your usual driving. Last reading ${fmtNum(est.from)} km on ${fmtDate(est.date)}.`
+    : last ? `Last reading ${fmtNum(last.odometer)} km on ${fmtDate(last.date)}.` : `Logbook started at ${fmtNum(v.startOdometer)} km.`;
+
+  // Station, note, full tank and "missed previous" fold under "More" on a phone (open on wider
+  // screens, and whenever an edited record has something unusual in them).
+  const unusual = rec && (!rec.fullTank || rec.missedPrevious || rec.note);
+  const moreNote = h('span', { class: 'form-more-note' });
+  const more = h('details', { class: 'form-more', open: !narrowMQ.matches || !!unusual },
+    h('summary', null, 'More', moreNote),
+    h('div', { class: 'stack-sm stack' },
+      field({ label: 'Full tank', name: 'fullTank', type: 'checkbox', value: rec ? rec.fullTank : true,
+        hint: 'Filled until the pump clicked off. Efficiency is worked out between full tanks.' }),
+      field({ label: 'Missed the previous fill-up', name: 'missedPrevious', type: 'checkbox', value: rec ? rec.missedPrevious : false,
+        hint: 'Tick if you forgot to log the one before this. That stretch is left out of the figures.' }),
+      h('div', { class: 'form-grid' },
+        field({ label: 'Station', name: 'station', value: station,
+          hint: !rec && station ? 'Your usual station.' : 'Optional, e.g. "Shell Bukit Timah".', attrs: { maxlength: 80, autocomplete: 'off' } }),
+        field({ label: 'Note', name: 'note', value: rec ? rec.note : '', hint: 'Optional.', attrs: { maxlength: 200 } }))));
 
   const form = h('form', null,
     h('div', { class: 'form-grid' },
-      field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : App.today(), required: true, attrs: { max: App.today() } }),
+      field({ label: 'Date', name: 'date', type: 'date', value: rec ? rec.date : today, required: true, attrs: { max: today } }),
       field({ label: 'Odometer', name: 'odometer', type: 'number', value: rec ? rec.odometer : '', required: true, suffix: 'km',
-        hint: last ? `Last reading ${fmtNum(last.odometer)} km on ${fmtDate(last.date)}.` : `Logbook started at ${fmtNum(v.startOdometer)} km.`,
-        attrs: { min: 0 } }),
+        hint: odoHint, attrs: { min: 0, inputmode: 'numeric', autocomplete: 'off' } }),
       field({ label: 'Litres', name: 'litres', type: 'number', value: rec ? rec.litres : '', required: true, suffix: 'L', attrs: { min: 0.01 } }),
       field({ label: 'Total cost', name: 'cost', type: 'number', value: rec ? rec.cost : '', required: true, suffix: App.config.currency, attrs: { min: 0.01 } })),
     h('p', { class: 'ppl m-0' }, h('span', { class: 'muted' }, 'Price per litre '), readout),
-    field({ label: 'Full tank', name: 'fullTank', type: 'checkbox', value: rec ? rec.fullTank : true,
-      hint: 'Filled until the pump clicked off. Efficiency is worked out between full tanks.' }),
-    field({ label: 'Missed the previous fill-up', name: 'missedPrevious', type: 'checkbox', value: rec ? rec.missedPrevious : false,
-      hint: 'Tick if you forgot to log the one before this. That stretch is left out of the figures.' }),
-    h('div', { class: 'form-grid' },
-      field({ label: 'Station', name: 'station', value: rec ? rec.station : '', hint: 'Optional, e.g. "Shell Bukit Timah".', attrs: { maxlength: 80 } }),
-      field({ label: 'Note', name: 'note', value: rec ? rec.note : '', hint: 'Optional.', attrs: { maxlength: 200 } })));
+    more);
 
   const updateReadout = () => {
-    const l = parseFloat(form.elements.litres.value), c = parseFloat(form.elements.cost.value);
-    readout.textContent = l > 0 && c > 0 ? fmtMoney(c / l, 2) + ' a litre' : '—';
+    const els = form.elements;
+    const l = parseFloat(els.litres.value), c = parseFloat(els.cost.value);
+    const atLast = lastPrice ? ` at last time's ${fmtMoney(lastPrice, 2)} a litre` : '';
+    if (l > 0 && c > 0) readout.textContent = fmtMoney(c / l, 2) + ' a litre' + (lastPrice && !editing ? ` (last time ${fmtMoney(lastPrice, 2)})` : '');
+    else if (lastPrice && l > 0) readout.textContent = `about ${fmtMoney(l * lastPrice)} for ${fmtNum(l, 2)} L${atLast}`;
+    else if (lastPrice && c > 0) readout.textContent = `about ${fmtNum(c / lastPrice, 1)} L for ${fmtMoney(c)}${atLast}`;
+    else readout.textContent = lastPrice ? `${fmtMoney(lastPrice, 2)} last time` : '—';
+    moreNote.textContent = [els.fullTank.checked ? 'Full tank' : 'Partial',
+      els.missedPrevious.checked ? 'missed previous' : '', els.station.value.trim()].filter(Boolean).join(' · ');
   };
   form.addEventListener('input', updateReadout);
+  form.addEventListener('change', updateReadout);
   updateReadout();
 
   const validate = d => {
@@ -4749,6 +4890,7 @@ function openFuelForm(rec) {
 
   App.openForm(editing ? 'Edit fill-up' : 'Log a fill-up', form, {
     kicker: 'Fuel', submitLabel: editing ? 'Save changes' : 'Save fill-up', validate,
+    quick: true, focus: editing ? undefined : 'odometer',
   }).then(res => {
     if (res.action !== 'submit') return;
     const d = res.data;
@@ -4776,6 +4918,13 @@ function deleteFuel(rec) {
 }
 
 App.registerView('fuel', function renderFuel(body, { sub }) {
+  // "#fuel/log" (the "Log fill-up" app shortcut): show the log with the form open, and drop the
+  // "/log" so a reload or Back doesn't open it again.
+  if (sub === 'log') {
+    sub = '';
+    Router.current.sub = '';   // so a redraw before the microtask can't open it twice
+    queueMicrotask(() => { App.go('fuel', '', { replace: true }); openFuelForm(); });
+  }
   const v = Store.vehicle();
   const fills = Model.fuelFor(Store.data, v.id);
   const fs = Model.fuelSummary(Store.data, v.id);
@@ -4943,6 +5092,44 @@ function dueText(item) {
   return parts.join(' ') || 'Check the details';
 }
 
+/* Quick logging: a big "Log a fill-up" button at phone widths, and the "Forgot one?" nudge.
+   Dismissing the nudge is remembered on this device until the next fill-up is logged. */
+const NUDGE_KEY = 'vlog-nudge-dismissed';   // { vehicleId: id of the latest fill-up when dismissed }
+function nudgeDismissals() {
+  try { const m = JSON.parse(localStorage.getItem(NUDGE_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; }
+  catch { return {}; }
+}
+function dismissNudge(vid, lastId) {
+  const m = nudgeDismissals();
+  m[vid] = lastId;
+  try { localStorage.setItem(NUDGE_KEY, JSON.stringify(m)); } catch { /* storage full or blocked: it shows again next time */ }
+}
+
+function quickLogBar(vid, today) {
+  const nudge = Model.fillupNudge(Store.data, vid, today);
+  const dismissed = nudgeDismissals();
+  // A dismissal only covers the fill-up it was made at; forget it once that's no longer the latest
+  // overdue one, so deleting a newer fill-up can't bring an old dismissal back into force.
+  if (vid in dismissed && (!nudge || dismissed[vid] !== nudge.lastId)) {
+    delete dismissed[vid];
+    try { localStorage.setItem(NUDGE_KEY, JSON.stringify(dismissed)); } catch { /* ignore */ }
+  }
+  const showNudge = nudge && dismissed[vid] !== nudge.lastId;
+  const button = h('button', { type: 'button', class: 'btn btn-primary quick-log only-narrow', dataset: { focusKey: 'ov-quick-log' },
+    onClick: () => openFuelForm() }, '+ Log a fill-up');
+  if (!showNudge) return button;   // hidden on wide screens, so no empty block takes up space there
+  return h('div', { class: 'stack-sm stack' },
+    h('div', { class: 'notice soon nudge', role: 'status' },
+      h('p', { class: 'm-0' }, h('strong', null, `No fill-up logged since ${fmtDate(nudge.lastDate)}.`),
+        ` Forgot one? You usually fill up every ${plural(Math.round(nudge.usualGap), 'day')}.`),
+      h('div', { class: 'cluster' },
+        // On a phone the big button just below does this.
+        h('button', { type: 'button', class: 'btn btn-sm btn-primary hide-narrow', dataset: { focusKey: 'nudge-log' }, onClick: () => openFuelForm() }, 'Log a fill-up'),
+        h('button', { type: 'button', class: 'btn btn-sm btn-ghost', dataset: { focusKey: 'nudge-dismiss' },
+          onClick: () => { dismissNudge(vid, nudge.lastId); Store.refresh(narrowMQ.matches ? 'ov-quick-log' : 'ov-fuel-add'); } }, 'Dismiss'))),
+    button);
+}
+
 App.registerView('overview', function renderOverview(body) {
   const data = Store.data, v = Store.vehicle(), vid = v.id, today = App.today();
   const settings = data.settings;
@@ -4956,6 +5143,8 @@ App.registerView('overview', function renderOverview(body) {
   const rate = Model.kmPerDay(data, vid, today);
   const statusItems = Model.servicesFor(data, vid).map(s => Model.serviceStatus(s, odo, rate, today, settings, v));
   const visits = mergePastVisits(Model.groupVisits(statusItems, settings), today);
+
+  body.append(quickLogBar(vid, today));
 
   // Standfirst
   body.append(h('p', { class: 'lede dropcap' }, fs.count
