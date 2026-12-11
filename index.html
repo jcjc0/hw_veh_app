@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F2EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171511" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Logbook">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>The Logbook</title>
 <script>
   /* Theme before paint. vlog-theme: "light" | "dark" | absent (= auto, follows the system). */
@@ -596,6 +603,19 @@ img, svg { max-width: 100%; }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; pointer-events: none; }
 .btn svg { width: 1.1em; height: 1.1em; flex: none; }
 .theme-toggle { min-height: 2.25rem; padding: .3rem .7rem; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .1em; }
+.sync-status { min-height: 2.25rem; padding: .3rem .7rem; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+.sync-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); flex: none; }
+.sync-status[data-state="syncing"] .sync-dot { background: var(--muted); animation: sync-pulse 1.2s ease-in-out infinite; }
+.sync-status[data-state="offline"] .sync-dot { background: var(--off); }
+.sync-status[data-state="error"] { color: var(--overdue); }
+.sync-status[data-state="error"] .sync-dot { background: var(--overdue); }
+@keyframes sync-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .sync-status[data-state="syncing"] .sync-dot { animation: none; } }
+/* Narrow screens: just the dot while all is well (the button keeps its full label for screen readers). */
+@media (max-width: 30rem) {
+  .sync-status[data-state="ok"], .sync-status[data-state="syncing"] { min-width: 2.25rem; padding-inline: .5rem; }
+  .sync-status[data-state="ok"] .sync-text, .sync-status[data-state="syncing"] .sync-text { display: none; }
+}
 
 /* --- Forms --- */
 .form { display: grid; gap: var(--space-4); min-width: 0; }
@@ -1132,6 +1152,10 @@ img, svg { max-width: 100%; }
     <div class="masthead-top">
       <p class="masthead-edition">Vol. I · Singapore Edition</p>
       <div class="masthead-controls">
+        <button type="button" class="btn btn-ghost sync-status" id="sync-status" hidden>
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span class="sync-text">Synced</span>
+        </button>
         <div class="picker is-single">
           <label class="picker-label" for="vehicle-picker">Vehicle</label>
           <span class="picker-select">
@@ -1244,7 +1268,7 @@ img, svg { max-width: 100%; }
 
   <footer class="colophon">
     <span>The Logbook · printed in your browser</span>
-    <span>Your data stays on this device. Export a backup from the Garage.</span>
+    <span>Your data stays on this device, and in your own Dropbox if you connect it in the Garage.</span>
   </footer>
 </div>
 
@@ -1309,11 +1333,13 @@ img, svg { max-width: 100%; }
  *   ENGINES, TIMING_DRIVES, USAGES, PARF_TIERS, YEAR_CATEGORIES (string arrays)
  *
  * Data
- *   emptyData()                  -> {version, settings, vehicles:[], fuel:[], services:[], serviceLog:[], expenses:[]}
+ *   emptyData()                  -> {version, settings, vehicles:[], fuel:[], services:[], serviceLog:[], expenses:[], tombstones:{}}
  *   normalize(raw)               -> {data, changed}  fills defaults, coerces numeric strings, drops invalid records and
  *                                   records of unknown vehicles, drops duplicate ids, tolerates null/garbage.
  *                                   serviceLog rows get `serviceIds:[...]` (one visit can cover several items) and
  *                                   `serviceId` = serviceIds[0] || null for compatibility.
+ *                                   Sync fields: any record and settings may carry `updatedAt` (ms of last change;
+ *                                   missing = never stamped) and data has `tombstones` {id: deletedAtMs}.
  *   newId()                      -> unique string id
  *   newVehicle(fields, today)    -> {vehicle, services}  (services = defaultServicesFor(vehicle, today))
  *   defaultServicesFor(vehicle, today) -> [service]  one per applicable DEFAULT_SCHEDULE row, source "default",
@@ -1324,6 +1350,19 @@ img, svg { max-width: 100%; }
  *   findVehicle(data, id)        -> vehicle | null
  *   fuelFor / servicesFor / serviceLogFor(data, vehicleId) -> records of that vehicle (fuel sorted by date, odometer)
  *   expensesFor(data, vehicleId, type?) -> expenses (optionally one type), sorted by date
+ *
+ * Sync (record-by-record merge of two copies; times are ms numbers passed in, never read here)
+ *   SYNC_COLLECTIONS             ["vehicles","fuel","services","serviceLog","expenses"]
+ *   SYNCED_SETTINGS              ["currency","efficiencyUnit","warnDays","warnKm"] (activeVehicleId stays per device)
+ *   stamp(before, after, now, {all}?) -> after with new/changed records stamped updatedAt=now (always > their old
+ *                                   stamp and any tombstone), removed records tombstoned, synced settings stamped when
+ *                                   changed; tombstones older than 400 days dropped. {all:true} stamps every record
+ *                                   (a backup import that must win on every device)
+ *   merge(local, remote)         -> normalized data: per record the newer updatedAt wins (ties: same pick on every
+ *                                   device); a tombstone removes records not changed after it; synced settings from
+ *                                   the newer side, per-device settings from local; local order first
+ *   sameSyncData(a, b)           -> bool, same synced content ignoring record order and per-device settings
+ *   syncPayload(data)            -> {app:"The Logbook", kind:"sync", ...data} without settings.activeVehicleId
  *
  * Dates & formatting
  *   isDate(s)                    -> bool (real calendar date in YYYY-MM-DD)
@@ -1645,6 +1684,7 @@ const Model = (() => {
       version: VERSION,
       settings: Object.assign({}, DEFAULT_SETTINGS),
       vehicles: [], fuel: [], services: [], serviceLog: [], expenses: [],
+      tombstones: {},
     };
   }
 
@@ -1788,12 +1828,145 @@ const Model = (() => {
     data.services = dedupe(arr(src.services).map(normService).filter(own));
     data.serviceLog = dedupe(arr(src.serviceLog).map(normLog).filter(own));
     data.expenses = dedupe(arr(src.expenses).map(normExpense).filter(own));
+    for (const k of SYNC_COLLECTIONS) data[k] = data[k].map(normStamp);
+    data.settings = normStamp(data.settings);
+    data.tombstones = {};
+    if (isObj(src.tombstones)) {
+      for (const [id, t] of Object.entries(src.tombstones)) {
+        const n = num(t);
+        if (idOf(id) && n !== null && n > 0) data.tombstones[id] = n;
+      }
+    }
     const active = idOf(s.activeVehicleId);
     data.settings.activeVehicleId = active && vIds.has(active) ? active : (data.vehicles[0] ? data.vehicles[0].id : null);
     data.version = VERSION;
     let changed = true;
     try { changed = JSON.stringify(data) !== JSON.stringify(raw); } catch (e) { changed = true; }
     return { data, changed };
+  }
+
+  /* ---------------------------------------------------------------- sync */
+  // Every record (and the synced settings) carries `updatedAt`, a millisecond time of its last
+  // change; deletions are remembered in `tombstones` {id: deletedAt}. Two copies of the logbook
+  // then merge record by record: the newer change wins, and a delete beats any older edit.
+
+  const SYNC_COLLECTIONS = ['vehicles', 'fuel', 'services', 'serviceLog', 'expenses'];
+  const SYNCED_SETTINGS = ['currency', 'efficiencyUnit', 'warnDays', 'warnKm'];
+  const TOMBSTONE_KEEP_MS = 400 * DAY_MS;
+
+  /** Keep `updatedAt` only when it is a positive number (missing means 0, "never stamped"). */
+  function normStamp(r) {
+    const n = num(r.updatedAt);
+    if (n !== null && n > 0) return r.updatedAt === n ? r : Object.assign({}, r, { updatedAt: n });
+    if (!('updatedAt' in r)) return r;
+    const out = Object.assign({}, r);
+    delete out.updatedAt;
+    return out;
+  }
+
+  /** JSON with sorted object keys, so equal content always gives the same string. */
+  function canon(v) {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (isObj(v)) return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  const stampOf = r => (r && typeof r.updatedAt === 'number' ? r.updatedAt : 0);
+  function withoutStamp(r) { const o = Object.assign({}, r); delete o.updatedAt; return o; }
+  const sameContent = (a, b) => canon(withoutStamp(a)) === canon(withoutStamp(b));
+  const syncedSettings = s => { const o = {}; SYNCED_SETTINGS.forEach(k => { o[k] = s ? s[k] : undefined; }); return o; };
+
+  /**
+   * Stamp a change: `after` is the new (normalized) data, `before` the data it was made from.
+   * New or changed records get updatedAt = now (always later than their previous stamp and any
+   * tombstone, so an undo of a delete wins); removed records get a tombstone. Unchanged records keep
+   * their stamp. Synced settings are stamped the same way; activeVehicleId is per device and ignored.
+   */
+  function stamp(before, after, now, opts) {
+    const all = !!(opts && opts.all);
+    const b = isObj(before) ? before : emptyData();
+    const t = num(now) || 0;
+    const tomb = Object.assign({}, isObj(after.tombstones) ? after.tombstones : {});
+    const out = Object.assign({}, after);
+    for (const k of SYNC_COLLECTIONS) {
+      const prev = new Map(arr(b[k]).map(r => [r.id, r]));
+      const ids = new Set();
+      out[k] = arr(after[k]).map(r => {
+        ids.add(r.id);
+        const p = prev.get(r.id);
+        if (p && !all && sameContent(p, r)) {
+          if (tomb[r.id] != null && tomb[r.id] < stampOf(p)) delete tomb[r.id];
+          return stampOf(r) === stampOf(p) ? r : normStamp(Object.assign({}, r, { updatedAt: stampOf(p) }));
+        }
+        const at = Math.max(t, stampOf(p) + 1, (tomb[r.id] || 0) + 1);
+        delete tomb[r.id];
+        return Object.assign({}, r, { updatedAt: at });
+      });
+      for (const [id, p] of prev) if (!ids.has(id)) tomb[id] = Math.max(t, stampOf(p) + 1);
+    }
+    for (const id of Object.keys(tomb)) if (tomb[id] < t - TOMBSTONE_KEEP_MS) delete tomb[id];
+    out.tombstones = tomb;
+    const bs = b.settings || {}, as = after.settings || {};
+    out.settings = canon(syncedSettings(bs)) === canon(syncedSettings(as))
+      ? normStamp(Object.assign({}, as, { updatedAt: stampOf(bs) }))
+      : Object.assign({}, as, { updatedAt: Math.max(t, stampOf(bs) + 1) });
+    return out;
+  }
+
+  /** Pick the winner of two versions of one record: newer stamp; a tie goes to the larger content (same on every device). */
+  function newer(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    if (stampOf(a) !== stampOf(b)) return stampOf(a) > stampOf(b) ? a : b;
+    return canon(a) >= canon(b) ? a : b;
+  }
+
+  /**
+   * Merge two copies of the logbook (this device's and the synced one). Record by record the newer
+   * change wins; a tombstone removes any record not changed after it. Synced settings come from the
+   * newer side; per-device settings (activeVehicleId and unknown keys) from `local`.
+   * Order: local's records first, then records only the other side has. Result is normalized.
+   */
+  function merge(local, remote) {
+    const L = normalize(local).data, R = normalize(remote).data;
+    const tomb = Object.assign({}, R.tombstones);
+    for (const [id, t] of Object.entries(L.tombstones)) tomb[id] = Math.max(t, tomb[id] || 0);
+    const out = emptyData();
+    for (const k of SYNC_COLLECTIONS) {
+      const rMap = new Map(R[k].map(r => [r.id, r]));
+      const list = L[k].map(r => newer(r, rMap.get(r.id)));
+      const seen = new Set(L[k].map(r => r.id));
+      R[k].forEach(r => { if (!seen.has(r.id)) list.push(r); });
+      out[k] = list.filter(r => {
+        if (tomb[r.id] == null) return true;
+        if (tomb[r.id] >= stampOf(r)) return false;
+        delete tomb[r.id];
+        return true;
+      });
+    }
+    out.tombstones = tomb;
+    const win = newer(Object.assign(syncedSettings(L.settings), { updatedAt: stampOf(L.settings) }),
+      Object.assign(syncedSettings(R.settings), { updatedAt: stampOf(R.settings) }));
+    out.settings = Object.assign({}, R.settings, L.settings, win);
+    return normalize(out).data;
+  }
+
+  /** True when two copies hold the same synced content (records in any order; per-device settings ignored). */
+  function sameSyncData(a, b) {
+    const A = normalize(a).data, B = normalize(b).data;
+    const key = d => canon({
+      settings: Object.assign(syncedSettings(d.settings), { updatedAt: stampOf(d.settings) }),
+      tombstones: d.tombstones,
+      lists: SYNC_COLLECTIONS.map(k => d[k].slice().sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))),
+    });
+    return key(A) === key(B);
+  }
+
+  /** The copy to upload: the data without per-device settings. */
+  function syncPayload(data) {
+    const d = normalize(data).data;
+    const settings = Object.assign({}, d.settings);
+    delete settings.activeVehicleId;
+    return Object.assign({ app: 'The Logbook', kind: 'sync' }, d, { settings });
   }
 
   function defaultServicesFor(vehicle, today) {
@@ -2556,6 +2729,7 @@ const Model = (() => {
     VERSION, DEFAULT_SETTINGS, DEFAULT_SCHEDULE, SG_RULES, EXPENSE_TYPES, COE_CATEGORIES,
     ENGINES, TIMING_DRIVES, USAGES, PARF_TIERS, YEAR_CATEGORIES,
     emptyData, normalize, newId, newVehicle, defaultServicesFor, applyDefaultIntervals,
+    SYNC_COLLECTIONS, SYNCED_SETTINGS, stamp, merge, sameSyncData, syncPayload,
     findVehicle, fuelFor, servicesFor, serviceLogFor, expensesFor,
     isDate, todayStr, addDays, addMonths, daysBetween, monthsBetween, formatDate, formatNum,
     currentOdometer, efficiencyStretches, rollingAverage, fuelSummary, kmPerDay, validateFuel,
@@ -3759,6 +3933,256 @@ const Charts = (() => {
 window.Charts = Charts;
 
 /* =====================================================================
+   SHELL 12 · DROPBOX  (generic file storage in the person's own Dropbox app folder)
+   OAuth 2 with PKCE: no secret, so the app key below is public by design. Tokens live in
+   localStorage "vlog-dropbox"; nothing here knows the logbook's data format.
+   ===================================================================== */
+const DROPBOX_APP_KEY = '';   // from the Dropbox App Console ("App folder" access). Empty = sync not offered.
+
+const Dropbox = (() => {
+  const AUTH_KEY = 'vlog-dropbox';
+  const PENDING_KEY = 'vlog-dropbox-pending';
+  const API = 'https://api.dropboxapi.com', CONTENT = 'https://content.dropboxapi.com';
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  // Local testing only: a key can be set in localStorage "vlog-dropbox-key" on localhost.
+  const appKey = () => (isLocal && safeGet('vlog-dropbox-key')) || DROPBOX_APP_KEY;
+  const fail = (code, message, extra) => Object.assign(new Error(message), { code }, extra);
+
+  function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function readJson(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function writeJson(k, v) {
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ }
+  }
+  const readAuth = () => { const a = readJson(AUTH_KEY); return a && a.refresh ? a : null; };
+
+  const b64url = bytes => btoa(String.fromCharCode.apply(null, Array.from(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const randomString = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
+  const redirectUri = () => location.origin + location.pathname;
+
+  async function authorizeUrl(withRedirect) {
+    const verifier = randomString(48), state = randomString(16);
+    writeJson(PENDING_KEY, { verifier, state, redirect: withRedirect ? redirectUri() : null, hash: location.hash });
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    const q = new URLSearchParams({ client_id: appKey(), response_type: 'code', token_access_type: 'offline',
+      code_challenge: challenge, code_challenge_method: 'S256' });
+    if (withRedirect) { q.set('redirect_uri', redirectUri()); q.set('state', state); }
+    return 'https://www.dropbox.com/oauth2/authorize?' + q;
+  }
+
+  async function tokenRequest(params) {
+    let res;
+    try {
+      res = await fetch(API + '/oauth2/token', { method: 'POST', body: new URLSearchParams(Object.assign({ client_id: appKey() }, params)) });
+    } catch (e) { throw fail('offline', 'Could not reach Dropbox.'); }
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 400 || res.status === 401) throw fail('auth', body.error_description || 'Dropbox did not accept the connection.');
+    if (!res.ok) throw fail('server', 'Dropbox is not responding properly (' + res.status + ').');
+    return body;
+  }
+
+  function markBroken() { const a = readAuth(); if (a) { a.broken = true; writeJson(AUTH_KEY, a); } }
+
+  async function accessToken(force) {
+    const a = readAuth();
+    if (!a) throw fail('auth', 'Not connected to Dropbox.');
+    if (!force && a.access && a.expiresAt - 60000 > Date.now()) return a.access;
+    try {
+      const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: a.refresh });
+      Object.assign(a, { access: t.access_token, expiresAt: Date.now() + (t.expires_in || 14400) * 1000 });
+      writeJson(AUTH_KEY, a);
+      return a.access;
+    } catch (e) {
+      if (e.code === 'auth') markBroken();
+      throw e;
+    }
+  }
+
+  async function request(url, init, retried) {
+    const token = await accessToken(retried);
+    let res;
+    try {
+      res = await fetch(url, Object.assign({}, init, { headers: Object.assign({ Authorization: 'Bearer ' + token }, init.headers || {}) }));
+    } catch (e) { throw fail('offline', 'Could not reach Dropbox.'); }
+    if (res.status === 401 && !retried) return request(url, init, true);
+    if (res.status === 401) { markBroken(); throw fail('auth', 'Dropbox no longer accepts this connection.'); }
+    if (res.status === 429 || res.status >= 500) throw fail('server', 'Dropbox is busy just now.');
+    return res;
+  }
+
+  async function call(path, args) {
+    const init = args === undefined ? { method: 'POST' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) };
+    const res = await request(API + path, init);
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 409) throw fail('conflict', body.error_summary || 'conflict', { summary: body.error_summary || '' });
+    if (!res.ok) throw fail('server', 'Dropbox is not responding properly (' + res.status + ').');
+    return body;
+  }
+
+  async function exchange(code, p) {
+    const params = { grant_type: 'authorization_code', code, code_verifier: p.verifier };
+    if (p.redirect) params.redirect_uri = p.redirect;
+    const t = await tokenRequest(params);
+    writeJson(PENDING_KEY, null);
+    writeJson(AUTH_KEY, { refresh: t.refresh_token, access: t.access_token, expiresAt: Date.now() + (t.expires_in || 14400) * 1000, name: '' });
+    try {
+      const acc = await call('/2/users/get_current_account');
+      const a = readAuth();
+      if (a) { a.name = (acc.name && acc.name.display_name) || acc.email || ''; writeJson(AUTH_KEY, a); }
+    } catch (e) { /* the name is only for display */ }
+  }
+
+  return {
+    AUTH_KEY,
+    configured: () => !!appKey(),
+    connected: () => !!readAuth(),
+    needsReconnect: () => !!(readAuth() && readAuth().broken),
+    accountName: () => (readAuth() || {}).name || '',
+    /** Go to Dropbox to approve; it returns to this page with ?code=… (finishRedirect handles it). */
+    async connect() { location.assign(await authorizeUrl(true)); },
+    /** The approval page for the paste-a-code route (iPhone home-screen apps can't take a redirect back). */
+    codeUrl: () => authorizeUrl(false),
+    /** On page load. -> "connected" | "cancelled" | null (nothing to finish). Throws on failure. */
+    async finishRedirect() {
+      const q = new URLSearchParams(location.search);
+      if (!q.has('code') && !q.has('error')) return null;
+      const p = readJson(PENDING_KEY);
+      history.replaceState(null, '', location.pathname + (p && p.hash ? p.hash : '#garage'));
+      if (q.has('error')) { writeJson(PENDING_KEY, null); return 'cancelled'; }
+      if (!p || !p.redirect || q.get('state') !== p.state) throw fail('auth', 'That Dropbox approval didn\u2019t match this device. Try connecting again.');
+      await exchange(q.get('code'), p);
+      return 'connected';
+    },
+    async finishWithCode(code) {
+      const p = readJson(PENDING_KEY);
+      if (!p || p.redirect) throw fail('auth', 'Start again with \u201cConnect with a code\u201d.');
+      await exchange(String(code).trim(), p);
+    },
+    /** -> {text, rev} | null when the file doesn't exist. */
+    async download(path) {
+      const res = await request(CONTENT + '/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': JSON.stringify({ path }) } });
+      if (res.status === 409) {
+        const t = await res.text();
+        if (/not_found/.test(t)) return null;
+        throw fail('server', 'Dropbox could not read the file.');
+      }
+      if (!res.ok) throw fail('server', 'Dropbox is not responding properly (' + res.status + ').');
+      let meta = {};
+      try { meta = JSON.parse(res.headers.get('Dropbox-API-Result') || '{}'); } catch (e) { /* ignore */ }
+      return { text: await res.text(), rev: meta.rev || null };
+    },
+    /** rev = the revision being replaced (null: the file must not exist yet). -> {rev}. Throws code "conflict". */
+    async upload(path, text, rev) {
+      const arg = { path, mode: rev ? { '.tag': 'update', update: rev } : 'add', autorename: false, mute: true };
+      const res = await request(CONTENT + '/2/files/upload', { method: 'POST',
+        headers: { 'Dropbox-API-Arg': JSON.stringify(arg), 'Content-Type': 'application/octet-stream' }, body: text });
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 409) throw fail('conflict', 'The Dropbox copy changed meanwhile.');
+      if (!res.ok) throw fail('server', 'Dropbox is not responding properly (' + res.status + ').');
+      return { rev: body.rev || null };
+    },
+    /** -> {rev} | null when the file doesn't exist. */
+    async metadata(path) {
+      try { const m = await call('/2/files/get_metadata', { path }); return { rev: m.rev || null }; }
+      catch (e) { if (e.code === 'conflict' && /not_found/.test(e.summary)) return null; throw e; }
+    },
+    /** Forget the connection on this device (and revoke the token, best effort). Deletes nothing. */
+    async disconnect() {
+      const a = readAuth();
+      writeJson(AUTH_KEY, null);
+      writeJson(PENDING_KEY, null);
+      if (a && a.access && navigator.onLine) {
+        try { await fetch(API + '/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + a.access } }); } catch (e) { /* ignore */ }
+      }
+    },
+  };
+})();
+window.Dropbox = Dropbox;
+
+/* =====================================================================
+   SHELL 13 · INSTALL, OFFLINE AND UPDATES
+   sw.js keeps the app working offline. A new version is never swapped in by itself: when the page
+   on the server differs from the one showing, a note offers Reload. iPhone Safari gets a one-off
+   "Add to Home Screen" note ("vlog-ios-hint" remembers it was dismissed).
+   ===================================================================== */
+const Pwa = (() => {
+  const CACHE = 'logbook-shell';
+  const ROOT = new URL('./', location.href).href;
+  const isIos = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  let bootHash = null, updateShown = false, installEvent = null;
+  const notices = {};
+
+  const hash = text => {
+    let x = 2166136261;
+    for (let i = 0; i < text.length; i++) { x ^= text.charCodeAt(i); x = Math.imul(x, 16777619); }
+    return (x >>> 0).toString(36) + ':' + text.length;
+  };
+
+  /** A note that stays until acted on (shares the toast region). actions: [{label, primary, run}] */
+  function notice(id, message, actions) {
+    if (notices[id]) notices[id].remove();
+    const el = h('div', { class: 'toast toast-sticky', dataset: { notice: id } },
+      h('span', { class: 'toast-msg' }, message),
+      actions.map(a => h('button', { type: 'button', class: 'toast-action', onClick: () => { el.remove(); delete notices[id]; if (a.run) a.run(); } }, a.label)));
+    notices[id] = el;
+    $('#toast-region').prepend(el);
+  }
+
+  async function checkForUpdate() {
+    if (updateShown || document.hidden || !navigator.onLine || !('caches' in window)) return;
+    let text;
+    try {
+      const r = await fetch(ROOT, { cache: 'no-store' });
+      if (!r.ok) return;
+      text = await r.text();
+    } catch (e) { return; }
+    const now = hash(text);
+    if (bootHash === null) { bootHash = now; return; }
+    if (now !== bootHash) {
+      updateShown = true;
+      notice('update', 'A new version of The Logbook is ready.', [{ label: 'Reload', run: () => location.reload() }, { label: 'Later' }]);
+    }
+  }
+
+  async function start() {
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; App.rerender(); });
+    window.addEventListener('appinstalled', () => { installEvent = null; App.rerender(); });
+    let hint = null;
+    try { hint = localStorage.getItem('vlog-ios-hint'); } catch (e) { /* ignore */ }
+    if (isIos && !standalone() && !hint) {
+      notice('ios', 'Add The Logbook to your Home Screen: tap Share, then \u201cAdd to Home Screen\u201d. Safari can clear a website\u2019s data after a week unused; the Home Screen app keeps it.',
+        [{ label: 'Got it', run: () => { try { localStorage.setItem('vlog-ios-hint', '1'); } catch (e) { /* ignore */ } } }]);
+    }
+    const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (!('serviceWorker' in navigator) || !secure) return;
+    try { await navigator.serviceWorker.register('sw.js'); }
+    catch (e) { console.warn('[pwa] offline support not available', e); return; }
+    try {
+      const r = await (await caches.open(CACHE)).match(ROOT);
+      if (r) bootHash = hash(await r.text());
+    } catch (e) { /* ignore */ }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+    setInterval(checkForUpdate, 30 * 60000);
+  }
+
+  return {
+    start, checkForUpdate,
+    isIos, standalone,
+    canInstall: () => !!installEvent,
+    async install() {
+      if (!installEvent) return;
+      const e = installEvent;
+      installEvent = null;
+      e.prompt();
+      try { await e.userChoice; } catch (err) { /* ignore */ }
+      App.rerender();
+    },
+  };
+})();
+window.Pwa = Pwa;
+
+/* =====================================================================
    SHELL 11 · START
    ===================================================================== */
 function startShell() {
@@ -3769,6 +4193,7 @@ function startShell() {
   Router.started = true;
   const r = Router.parse();
   activate(r.tab, r.sub);
+  Pwa.start();
 }
 // Deferred so scripts placed after this one can register views before the first render.
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startShell);
@@ -3789,7 +4214,7 @@ else startShell();
  *   Store.vehicleId()             active vehicle id (settings.activeVehicleId, else first vehicle) | null
  *   Store.vehicle()               active vehicle object | null
  *   Store.hasVehicle()            true when at least one vehicle exists
- *   Store.update(fn, opts)        the ONE way to change data:
+ *   Store.update(fn, opts)        the ONE way to change data (each change is stamped with Model.stamp for sync):
  *                                   fn(draft) gets a deep copy of the data to mutate in place;
  *                                   return false from fn to cancel (nothing saved).
  *                                   The draft is then passed through Model.normalize, saved to
@@ -3799,7 +4224,12 @@ else startShell();
  *                                           focus: 'focus-key'  -> element to focus if the focused
  *                                                                  element disappears in the redraw }
  *                                   Returns fn's return value (false if cancelled).
- *   Store.replace(data, opts)     replace everything (backup import); same opts as update
+ *   Store.replace(data, opts)     replace everything (backup import); same opts as update. Every record is stamped
+ *                                 as new, so a connected import replaces the logbook on every device.
+ *   Store.applyRemote(data)       put in data merged by Sync (already stamped); redraws once nobody is typing
+ *   Store.replaceLocal(data)      replace this device's copy without stamping or syncing (undo of the first merge)
+ *   Store.refreshWhenIdle()       redraw the open tab once no dialog is open and focus isn't in a form in the tab
+ *   Store.onChange(fn)            fn() after every change made on this device (update, replace, undo)
  *   Store.setActiveVehicle(id)    switch the vehicle shown on every tab
  *   Store.refresh(focusKey?)      re-sync masthead + redraw the open tab, keeping focus (see below)
  *
@@ -3889,10 +4319,16 @@ const Store = (() => {
     }
   }
 
+  // Listeners for changes made on this device (Sync uploads them). Not called for applyRemote.
+  const listeners = [];
+  const notify = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error('[store] listener', e); } });
+
   function restore(snapshot) {
-    state = snapshot;
+    // An undo is a new change: stamp it so it wins over the change it undoes on every device.
+    state = Model.stamp(state, Object.assign({}, snapshot, { tombstones: state.tombstones }), Date.now());
     save();
     refresh();
+    notify();
     App.toast('Undone.');
   }
 
@@ -3902,19 +4338,45 @@ const Store = (() => {
     const draft = structuredClone(state);
     const result = fn(draft);
     if (result === false) return false;
-    state = Model.normalize(draft).data;
+    state = Model.stamp(before, Model.normalize(draft).data, Date.now(), { all: !!opts.stampAll });
     save();
     refresh(opts.focus);
+    notify();
     if (opts.undo) App.toast(opts.undo, { undo: () => restore(before) });
     else if (opts.toast) App.toast(opts.toast);
     return result;
   }
 
+  /** Backup import: every imported record is stamped as new, so it wins on every synced device. */
   function replace(data, opts = {}) {
     return update(d => {
+      const tombstones = d.tombstones;
       for (const k of Object.keys(d)) delete d[k];
-      Object.assign(d, structuredClone(data));
-    }, opts);
+      Object.assign(d, structuredClone(data), { tombstones });
+    }, Object.assign({ stampAll: true }, opts));
+  }
+
+  /** Put in data merged from another device (already stamped). Redraws when nobody is mid-edit. */
+  function applyRemote(data) {
+    state = Model.normalize(data).data;
+    save();
+    refreshWhenIdle();
+  }
+
+  /** Replace this device's copy without stamping or syncing (undoing the first Dropbox merge). */
+  function replaceLocal(data) {
+    state = Model.normalize(data).data;
+    save();
+    refresh();
+  }
+
+  // A redraw would throw away what someone is typing in a form or dialog, so it waits for them.
+  const busy = () => dialogOpen() || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#main form'));
+  let idleTimer = null;
+  function refreshWhenIdle() {
+    clearTimeout(idleTimer);
+    if (busy()) { idleTimer = setTimeout(refreshWhenIdle, 1500); return; }
+    refresh();
   }
 
   function setActiveVehicle(id) {
@@ -3940,6 +4402,7 @@ const Store = (() => {
 
   return {
     KEY, load, save, update, replace, setActiveVehicle, refresh, vehicleId, vehicle,
+    applyRemote, replaceLocal, refreshWhenIdle, onChange: fn => listeners.push(fn),
     get data() { return state; },
     get settings() { return state.settings; },
     vehicles: () => state.vehicles,
@@ -3955,6 +4418,218 @@ const Units = {
   format: (o, dp = 1) => fmtNum(Units.value(o), dp),
 };
 window.Units = Units;
+
+/* =====================================================================
+   VIEWS 1b · SYNC  this device's logbook <-> /logbook.json in the person's Dropbox app folder
+   Offline-first: localStorage stays the working copy. A sync downloads the Dropbox copy (skipped
+   when its revision is unchanged and nothing changed here), merges record by record with
+   Model.merge, puts the result in here and uploads it if Dropbox's copy differs. An upload that
+   races another device's (revision conflict) starts over. localStorage "vlog-sync" keeps
+   {rev, lastSync, dirty, firstDone}; "vlog-presync" the copy from before the first merge.
+   ===================================================================== */
+const Sync = (() => {
+  const FILE = '/logbook.json';
+  const META_KEY = 'vlog-sync';
+  const SNAPSHOT_KEY = 'vlog-presync';
+  let phase = 'idle';        // idle | syncing | offline | error
+  let problem = '';
+  let running = false, again = false, timer = null, seq = 0;
+  const listeners = [];
+
+  function meta() { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch (e) { return {}; } }
+  function setMeta(patch) {
+    try {
+      if (patch === null) localStorage.removeItem(META_KEY);
+      else localStorage.setItem(META_KEY, JSON.stringify(Object.assign(meta(), patch)));
+    } catch (e) { /* ignore */ }
+  }
+  const emit = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error('[sync] listener', e); } });
+  const active = () => Dropbox.configured() && Dropbox.connected();
+
+  /** -> {state: "off"|"ok"|"syncing"|"offline"|"error", lastSync, pending, message, reconnect} */
+  function status() {
+    if (!active()) return { state: 'off' };
+    const m = meta();
+    if (Dropbox.needsReconnect()) return { state: 'error', message: 'Dropbox needs you to connect again.', reconnect: true };
+    if (phase === 'syncing') return { state: 'syncing', lastSync: m.lastSync || null };
+    if (phase === 'error') return { state: 'error', message: problem, lastSync: m.lastSync || null };
+    if (phase === 'offline' || !navigator.onLine) return { state: 'offline', pending: !!m.dirty, lastSync: m.lastSync || null };
+    return { state: m.dirty ? 'syncing' : 'ok', lastSync: m.lastSync || null };
+  }
+
+  function schedule(delay) { clearTimeout(timer); timer = setTimeout(run, delay); }
+
+  function localChanged() {
+    if (!active()) return;
+    seq++;
+    setMeta({ dirty: true });
+    emit();
+    schedule(1500);
+  }
+
+  function firstNote(local, remote) {
+    const here = local.vehicles.length > 0, there = !!(remote && remote.vehicles.length > 0);
+    if (here && there) {
+      return () => App.toast('Connected. This device\u2019s logbook was merged with the one in your Dropbox.',
+        { undo: undoFirst, undoLabel: 'Undo merge', duration: 15000 });
+    }
+    if (there) return () => App.toast('Connected. Your logbook was loaded from your Dropbox.');
+    return () => App.toast('Connected. Your logbook is now kept in your Dropbox too.');
+  }
+
+  async function run() {
+    clearTimeout(timer);
+    if (!active() || Dropbox.needsReconnect()) { emit(); return; }
+    if (!navigator.onLine) { phase = 'offline'; emit(); return; }
+    if (running) { again = true; return; }
+    running = true;
+    phase = 'syncing';
+    emit();
+    const startSeq = seq;
+    let note = null;
+    try {
+      for (let attempt = 0; ; attempt++) {
+        const m = meta();
+        if (m.firstDone && !m.dirty && m.rev) {
+          const md = await Dropbox.metadata(FILE);
+          if (md && md.rev === m.rev) break;          // nothing new on either side
+        }
+        const remote = await Dropbox.download(FILE);
+        let remoteData = null;
+        if (remote) {
+          try { remoteData = JSON.parse(remote.text); } catch (e) { remoteData = undefined; }
+          if (!remoteData || typeof remoteData !== 'object' || !Array.isArray(remoteData.vehicles)) {
+            throw Object.assign(new Error('The logbook file in your Dropbox is damaged, so nothing was synced. Restore an earlier version of Apps/The Logbook/logbook.json in Dropbox, or disconnect and connect again.'), { code: 'damaged' });
+          }
+        }
+        // From here to applyRemote there is no await, so no change made here can slip between.
+        const local = Store.data;
+        if (!m.firstDone) {
+          try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(local)); } catch (e) { /* ignore */ }
+          note = firstNote(local, remoteData);
+        }
+        const merged = remoteData ? Model.merge(local, remoteData) : local;
+        if (!Model.sameSyncData(merged, local)) Store.applyRemote(merged);
+        let rev = remote ? remote.rev : null;
+        if (!remoteData || !Model.sameSyncData(merged, remoteData)) {
+          try { rev = (await Dropbox.upload(FILE, JSON.stringify(Model.syncPayload(merged)), rev)).rev; }
+          catch (e) { if (e.code === 'conflict' && attempt < 4) continue; throw e; }
+        }
+        setMeta({ rev, firstDone: true });
+        break;
+      }
+      setMeta(Object.assign({ lastSync: Date.now() }, seq === startSeq ? { dirty: false } : {}));
+      phase = 'idle';
+      problem = '';
+    } catch (e) {
+      console.warn('[sync]', e);
+      if (e.code === 'offline' || !navigator.onLine) phase = 'offline';
+      else {
+        phase = 'error';
+        problem = e.code === 'auth' ? 'Dropbox needs you to connect again.'
+          : e.code === 'damaged' ? e.message : 'Could not sync with Dropbox just now. It will try again shortly.';
+        if (e.code !== 'auth' && e.code !== 'damaged') schedule(60000);
+      }
+    }
+    running = false;
+    emit();
+    if (note) note();
+    if (again) { again = false; schedule(300); }
+  }
+
+  /** After connecting: forget any old sync state, so the first sync merges and snapshots. */
+  function connected() {
+    setMeta(null);
+    phase = 'idle';
+    problem = '';
+    run();
+  }
+
+  async function disconnect() {
+    clearTimeout(timer);
+    await Dropbox.disconnect();
+    setMeta(null);
+    phase = 'idle';
+    problem = '';
+    emit();
+  }
+
+  async function undoFirst() {
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(SNAPSHOT_KEY)); } catch (e) { /* ignore */ }
+    await disconnect();
+    if (snap) Store.replaceLocal(snap);
+    App.toast('Merge undone: this device is back as it was and no longer connected. Dropbox keeps the merged copy; its version history has the earlier one.', { duration: 12000 });
+  }
+
+  async function start() {
+    try {
+      const r = await Dropbox.finishRedirect();
+      if (r === 'cancelled') App.toast('Dropbox wasn\u2019t connected.');
+      if (r === 'connected') setMeta(null);
+    } catch (e) {
+      App.toast(e.message || 'Could not connect to Dropbox.');
+    }
+    Store.onChange(localChanged);
+    window.addEventListener('online', () => run());
+    window.addEventListener('offline', () => { phase = 'offline'; emit(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - (meta().lastSync || 0) > 30000) run();
+    });
+    window.addEventListener('storage', e => { if (e.key === META_KEY || e.key === Dropbox.AUTH_KEY) emit(); });
+    setInterval(() => { if (!document.hidden) run(); }, 5 * 60000);
+    setInterval(emit, 30000);   // keeps "Synced 2 min ago" current
+    emit();
+    run();
+  }
+
+  return {
+    status, run, start, connected, disconnect,
+    onChange: fn => listeners.push(fn),
+    get busy() { return running; },
+  };
+})();
+window.Sync = Sync;
+
+/** "just now" / "4 min ago" / "at 14:05" / "on 3 Dec" */
+function agoText(ms) {
+  if (!ms) return '';
+  const d = Date.now() - ms;
+  if (d < 60000) return 'just now';
+  if (d < 3600000) return `${Math.floor(d / 60000)} min ago`;
+  const t = new Date(ms);
+  if (Model.todayStr(t) === App.today()) return 'at ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  return 'on ' + fmtDate(Model.todayStr(t), 'short');
+}
+
+function syncStatusText(st) {
+  switch (st.state) {
+    case 'syncing': return 'Syncing\u2026';
+    case 'offline': return st.pending ? 'Offline, will sync' : 'Offline';
+    case 'error': return 'Sync problem';
+    case 'ok': return st.lastSync ? 'Synced ' + agoText(st.lastSync) : 'Synced';
+    default: return '';
+  }
+}
+
+// Masthead indicator: quiet unless there is a problem; opens the Garage's sync panel.
+(function () {
+  const btn = document.getElementById('sync-status');
+  const label = btn.querySelector('.sync-text');
+  function paint() {
+    const st = Sync.status();
+    btn.hidden = st.state === 'off';
+    btn.dataset.state = st.state;
+    label.textContent = syncStatusText(st);
+    btn.setAttribute('aria-label', `Dropbox sync: ${label.textContent}. Open sync settings.`);
+  }
+  btn.addEventListener('click', () => App.go('garage', 'sync'));
+  Sync.onChange(() => {
+    paint();
+    if (App.currentTab === 'garage') Store.refreshWhenIdle();
+  });
+  paint();
+})();
 
 /* =====================================================================
    VIEWS 2 · SHARED HELPERS  first-run prompt, downloads, CSV
@@ -4514,10 +5189,109 @@ async function importBackup(file) {
   const when = typeof raw.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(raw.exportedAt) ? ` from ${fmtDate(raw.exportedAt.slice(0, 10))}` : '';
   const holds = [plural(data.vehicles.length, 'vehicle'), plural(data.fuel.length, 'fill-up'),
     plural(data.serviceLog.length, 'service visit'), plural(data.expenses.length, 'cost record')].join(', ');
-  const ok = await App.confirm(`Replace your data with this backup${when}? It holds ${holds}. Everything in the logbook now will be replaced; you can undo straight after.`,
+  const everywhere = Sync.status().state !== 'off';
+  const ok = await App.confirm(`Replace your data with this backup${when}? It holds ${holds}. ` + (everywhere
+    ? 'This replaces your logbook on every device connected to your Dropbox, not just this one. You can undo straight after.'
+    : 'Everything in the logbook now will be replaced; you can undo straight after.'),
     { title: 'Replace your data?', okLabel: 'Replace my data', danger: true });
   if (!ok) { Store.refresh('backup-import'); return; }
   Store.replace(data, { undo: `Backup imported: ${holds}.`, focus: 'backup-import' });
+}
+
+/* Garage: Dropbox sync panel */
+let syncCodeMode = false, syncCodeError = '';
+async function startCodeConnect() {
+  const w = window.open('about:blank', '_blank');   // opened in the click, so it isn't blocked
+  const url = await Dropbox.codeUrl();
+  if (w) { try { w.opener = null; } catch (e) { /* ignore */ } w.location.href = url; }
+  else { location.assign(url); return; }
+  syncCodeMode = true;
+  syncCodeError = '';
+  Store.refresh('sync-code');
+}
+async function finishCodeConnect(code) {
+  try {
+    await Dropbox.finishWithCode(code);
+    syncCodeMode = false;
+    syncCodeError = '';
+    Sync.connected();
+    Store.refresh('sync-now');
+  } catch (e) {
+    syncCodeError = e.code === 'offline' ? 'You\u2019re offline. Connect when you have a signal.'
+      : 'Dropbox didn\u2019t accept that code. Codes work once and only for a few minutes, so start again with \u201cConnect with a code\u201d.';
+    Store.refresh('sync-code');
+  }
+}
+async function disconnectDropbox() {
+  const ok = await App.confirm('Stop syncing on this device? The logbook stays on this device, and the copy in your Dropbox stays there. Your other devices keep syncing.',
+    { title: 'Disconnect Dropbox?', okLabel: 'Disconnect' });
+  if (!ok) { Store.refresh('sync-disconnect'); return; }
+  await Sync.disconnect();
+  App.toast('Disconnected from Dropbox on this device. Nothing was deleted.');
+  Store.refresh('sync-connect');
+}
+
+function syncCard() {
+  const st = Sync.status();
+  const card = h('section', { class: 'card stack', id: 'sync', 'aria-labelledby': 'sync-title' },
+    h('div', { class: 'card-head' }, h('h3', { class: 'card-title', id: 'sync-title' }, 'Sync with Dropbox'),
+      st.state === 'off' ? null : App.chip(st.state === 'error' ? 'overdue' : st.state === 'ok' ? 'ok' : 'off', syncStatusText(st))));
+  const add = (...xs) => card.append(...xs.flat().filter(x => x != null && x !== false));
+  const install = Pwa.canInstall()
+    ? h('button', { type: 'button', class: 'btn btn-ghost', dataset: { focusKey: 'pwa-install' }, onClick: () => Pwa.install() }, 'Install as an app') : null;
+
+  if (!Dropbox.configured()) {
+    add(h('p', { class: 'm-0' }, 'Sync isn\u2019t switched on in this copy of the app yet. Until it is, keep a backup file (below) as your safety copy.'));
+    if (install) add(h('div', { class: 'cluster' }, install));
+    return card;
+  }
+
+  if (!Dropbox.connected()) {
+    const offline = !navigator.onLine;
+    const iosApp = Pwa.isIos && Pwa.standalone();
+    const connectBtn = h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'sync-connect' }, disabled: offline,
+      onClick: () => (iosApp ? startCodeConnect() : Dropbox.connect()) }, 'Connect Dropbox');
+    const codeBtn = iosApp ? null : h('button', { type: 'button', class: 'btn btn-ghost', disabled: offline, onClick: startCodeConnect }, 'Connect with a code');
+    add(
+      h('p', { class: 'm-0' }, 'Keep this logbook in your own Dropbox, so it\u2019s safe if this device is lost and the same on your phone and computer. ',
+        h('span', { class: 'muted' }, 'The app only uses its own folder, Apps \u203a The Logbook; nobody else can see it.')),
+      h('div', { class: 'cluster' }, connectBtn, codeBtn, install),
+      offline ? h('p', { class: 'notice soon m-0' }, 'You\u2019re offline. Connect when you have a signal.') : null);
+    if (syncCodeMode) {
+      const form = h('form', { class: 'form', 'aria-label': 'Finish connecting with a code', noValidate: true },
+        h('p', { class: 'm-0' }, 'Approve The Logbook in the Dropbox page that opened, then paste the code it shows here.'),
+        field({ label: 'Code from Dropbox', name: 'code', required: true, attrs: { autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' } }),
+        syncCodeError ? h('p', { class: 'notice overdue m-0', role: 'alert' }, syncCodeError) : null,
+        h('div', { class: 'cluster' },
+          h('button', { type: 'submit', class: 'btn btn-primary', dataset: { focusKey: 'sync-code' } }, 'Finish connecting'),
+          h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { syncCodeMode = false; syncCodeError = ''; Store.refresh('sync-connect'); } }, 'Cancel')));
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const d = App.validateForm(form, x => ({ code: x.code ? '' : 'Paste the code from the Dropbox page.' }));
+        if (d) finishCodeConnect(d.code);
+      });
+      add(form);
+    }
+    add(h('p', { class: 'muted small m-0' }, iosApp
+      ? 'Connect Dropbox opens Dropbox in a new page; approve there, then paste the code it shows back here. Connecting merges what\u2019s on this device with what\u2019s already in your Dropbox: nothing is deleted, and you can undo it straight after.'
+      : 'Connecting merges what\u2019s on this device with what\u2019s already in your Dropbox: nothing is deleted, and you can undo it straight after.'));
+    return card;
+  }
+
+  const who = Dropbox.accountName();
+  add(
+    h('p', { class: 'm-0' }, 'Connected to Dropbox' + (who ? ` as ${who}` : '') + '.'),
+    st.state === 'error' ? h('p', { class: 'notice overdue m-0', role: 'alert' }, st.message) : null,
+    st.state === 'offline' ? h('p', { class: 'notice soon m-0' }, st.pending ? 'You\u2019re offline. Changes made here will sync when you\u2019re back online.' : 'You\u2019re offline. It will sync when you\u2019re back online.') : null,
+    h('div', { class: 'cluster' },
+      st.reconnect
+        ? h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'sync-connect' }, onClick: () => (Pwa.isIos && Pwa.standalone() ? startCodeConnect() : Dropbox.connect()) }, 'Connect again')
+        : h('button', { type: 'button', class: 'btn btn-primary', dataset: { focusKey: 'sync-now' }, disabled: st.state === 'syncing' || st.state === 'offline',
+          onClick: () => Sync.run() }, st.state === 'syncing' ? 'Syncing\u2026' : 'Sync now'),
+      h('button', { type: 'button', class: 'btn btn-ghost', dataset: { focusKey: 'sync-disconnect' }, onClick: disconnectDropbox }, 'Disconnect'),
+      install),
+    h('p', { class: 'muted small m-0' }, 'Changes sync by themselves when the app opens and after each change. Disconnecting stops syncing on this device only; nothing is deleted. To share a car, connect the same Dropbox account on each device.'));
+  return card;
 }
 
 App.registerView('garage', function renderGarage(body) {
@@ -4576,7 +5350,9 @@ App.registerView('garage', function renderGarage(body) {
   const counts = [plural(data.vehicles.length, 'vehicle'), plural(data.fuel.length, 'fill-up'), plural(data.serviceLog.length, 'service visit'), plural(data.expenses.length, 'cost record')];
   const backup = h('div', { class: 'card stack' },
     h('h3', { class: 'card-title' }, 'Backup'),
-    h('p', { class: 'm-0' }, 'Your logbook lives only in this browser. Export a copy now and then, or to move it to another device. ',
+    h('p', { class: 'm-0' }, Sync.status().state === 'off'
+      ? 'Your logbook lives only in this browser. Export a copy now and then, or to move it to another device. '
+      : 'Your logbook is synced to your Dropbox. A backup file is still a handy extra copy. ',
       h('span', { class: 'muted' }, `It holds ${counts.join(', ')}.`)),
     importError ? h('p', { class: 'notice overdue', role: 'alert' }, importError) : null,
     h('div', { class: 'cluster' },
@@ -4587,6 +5363,10 @@ App.registerView('garage', function renderGarage(body) {
         ? h('button', { type: 'button', class: 'btn btn-ghost', onClick: exportFuelCsv }, 'Fuel log as CSV') : null),
     h('p', { class: 'muted small m-0' }, 'Importing replaces everything here, after asking. Theme is set with the button in the masthead.'));
 
+  body.append(syncCard());
+  if (App.currentSub === 'sync') {
+    requestAnimationFrame(() => { const el = document.getElementById('sync'); if (el) el.scrollIntoView({ block: 'nearest' }); });
+  }
   body.append(h('div', { class: 'grid grid-2' },
     h('div', { class: 'card stack' }, h('h3', { class: 'card-title' }, 'Settings'), settingsForm),
     backup));
@@ -4599,6 +5379,7 @@ Store.load();
 App.config.currency = Store.settings.currency;
 App.setVehicles(Store.vehicles().map(v => ({ id: v.id, name: v.name })), Store.vehicleId());
 App.onVehicleChange(id => Store.setActiveVehicle(id));
+Sync.start();   // finishes a Dropbox redirect (fixing the URL before the router reads it), then syncs
 
 /* =====================================================================
    VIEWS 8 · SHARED (Service, Ownership, Year)  relative dates, row actions, expenses

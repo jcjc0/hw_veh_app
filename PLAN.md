@@ -2,16 +2,16 @@
 
 A personal web app for tracking what a car costs to run in **Singapore**: fuel fill-ups, servicing, COE, road tax and insurance. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It looks like a motoring magazine, with section tabs down the side.
 
-**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage. Version 4 (sync, quick logging, photos and claims) is planned; see "Version 4 plan".
+**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage. v4.0 (installable, offline, Dropbox sync) is built; v4.1 (quick logging) and v4.2 (photos, claims, closing the books) are planned. See "Version 4 plan".
 
 ## Technology
 
-**One self-contained `index.html` (inline CSS and JS). Data is kept in the browser's localStorage.**
+**One self-contained `index.html` (inline CSS and JS). Data is kept in the browser's localStorage.** Since v4.0 it is joined by `manifest.webmanifest`, `sw.js` (offline support) and `icons/`, so it can be installed, and it can sync through each person's own Dropbox.
 
 - No frameworks, build tools or dependencies. Open the file in a browser, or serve the folder with `python -m http.server`.
 - Charts are drawn as inline SVG by the app's own code, with no chart library.
 - No web fonts. A system serif stack (Georgia / "Times New Roman") for headlines and a system sans-serif for body text, so the page works offline.
-- **Known limitation:** the data lives in one browser on one machine. JSON backup export/import (Feature 7) keeps a copy or moves it to another browser.
+- The working copy lives in one browser on one machine. Connecting Dropbox (v4.0) keeps it on every device; JSON backup export/import (Feature 7) still keeps a copy or moves it by hand.
 
 ## Units and settings
 
@@ -21,12 +21,15 @@ A personal web app for tracking what a car costs to run in **Singapore**: fuel f
 
 ## Data model
 
-Everything is stored as one JSON object under the localStorage key `vlog-data`. Two other keys: `vlog-theme` (`light` / `dark`, absent = follow the system) and `vlog-data-unreadable` (a copy of saved data that could not be parsed, kept so the next save doesn't destroy it):
+Everything is stored as one JSON object under the localStorage key `vlog-data`. Other keys:
+- `vlog-theme` (`light` / `dark`, absent = follow the system) and `vlog-data-unreadable` (a copy of saved data that could not be parsed, kept so the next save doesn't destroy it).
+- Sync (v4.0), all per device and never synced: `vlog-dropbox` (Dropbox tokens and account name), `vlog-dropbox-pending` (the PKCE verifier while connecting), `vlog-sync` (`{rev, lastSync, dirty, firstDone}`), `vlog-presync` (this device's copy from just before its first merge, for "Undo merge"), `vlog-ios-hint` (the iPhone "Add to Home Screen" note was dismissed). `vlog-dropbox-key` is a local-testing aid read only on localhost.
 
 ```
 {
   version: 1,
-  settings: { currency, efficiencyUnit: "l100" | "kml", warnDays, warnKm, activeVehicleId },
+  settings: { currency, efficiencyUnit: "l100" | "kml", warnDays, warnKm, activeVehicleId, updatedAt },
+  tombstones: { [id]: deletedAtMs },                      // v4.0 sync: remembered deletions (kept 400 days)
   vehicles: [ { id, name, startOdometer, purchaseDate, purchasePrice,
                 engine: "petrol" | "diesel" | "hybrid" | "ev",
                 timingDrive: "belt" | "chain" | "unknown",
@@ -57,6 +60,7 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`. 
 - `services` holds the **schedule**: what is due and how often, e.g. "Engine oil, every 10,000 km or 12 months". `serviceLog` holds **what was done**. Logging a service against a schedule item moves that item's `lastDoneDate` / `lastDoneKm` forward.
 - A service visit can cover several schedule items (`serviceIds`). `before` keeps each ticked item's last-done state from just before the visit, so editing or deleting the visit can put the items back (to the latest other visit that covers them, or else to `before`). Items moved on by something later are left alone.
 - **Expense `details` per type:** road tax `{ months, lateFee }` (amount includes the late fee); insurance `{ insurer, policyNo, ncd, excess, cover: "comprehensive" | "tpft" | "tp" }` (`date` = date paid, `coversFrom/To` = the policy period); inspection `{ centre, result: "pass" | "fail" }`; COE renewal `{ termYears, pqp, lateFee, previous: { coeStartDate, coeExpiryDate, coeTermYears, coeRenewals, coeQpPaid } }` (amount = PQP + late fee; `coversFrom/To` = the new COE); other `{ category }` with the description in `note`.
+- **Sync stamps (v4.0):** every record may carry `updatedAt`, the millisecond time of its last change (missing = never stamped, as in older data and backups), and `settings.updatedAt` covers the synced settings (`currency`, `efficiencyUnit`, `warnDays`, `warnKm`). `activeVehicleId` and the theme stay per device.
 - `load()` passes saved data through `normalize()`. It fills in missing fields, drops records without the required numbers, removes duplicate ids and upgrades older `version`s, so saved data keeps loading when the format changes.
 
 ## Calculations (pure functions, no DOM)
@@ -256,14 +260,17 @@ Shown like a magazine "spec sheet" box:
                      constants: DEFAULT_SCHEDULE, SG_RULES (PARF tiers, surcharges, late fees, inspection ages).
                      API reference in the comment at its top; tests.html runs this script on its own.
 <script id="app">    the shell, which knows nothing about the data format: h() and formatters, App (tabs, hash router,
-                     theme, toast with Undo, confirm and form dialogs), and Charts.line() / stackedBars() /
-                     sparkline() / progress() / toggleTable() (data in, SVG out, with a "show as table" toggle).
-<script id="views">  Store (load / save / update / replace, storage-event sync; API in the comment at its top) and
+                     theme, toast with Undo, confirm and form dialogs), Charts.line() / stackedBars() /
+                     sparkline() / progress() / toggleTable() (data in, SVG out, with a "show as table" toggle),
+                     Dropbox (OAuth with PKCE, download / upload / metadata of one file) and Pwa (service worker,
+                     "new version" note, install button, iPhone hint).
+<script id="views">  Store (load / save / update / replace, storage-event sync; API in the comment at its top), Sync
+                     (merges with the Dropbox copy; see v4.0 below), the masthead sync indicator, and
                      one view per tab: Overview, Fuel, Trends, Service, Ownership, Year in Review, Garage, plus
                      their forms and actions.
 ```
 
-- **One-way flow:** an action changes the data only through `Store.update(fn)` (or `Store.replace` for a backup import), which normalizes, saves and redraws the open tab. The rendering code never changes data.
+- **One-way flow:** an action changes the data only through `Store.update(fn)` (or `Store.replace` for a backup import), which normalizes, stamps the change for sync (`Model.stamp`), saves and redraws the open tab. The rendering code never changes data. Sync puts merged data in with `Store.applyRemote`, which waits to redraw while a dialog is open or focus is in a form.
 - Calculated figures are **never stored**. They are recomputed from the raw records on every render, so editing an old fill-up fixes every figure after it.
 - Only the visible tab is rendered. The others render when opened.
 
@@ -286,10 +293,12 @@ Shown like a magazine "spec sheet" box:
 - Ownership: work through one car by hand and compare with the app: COE rebate, PARF rebate in each `parfTier` (including the cap), and 5- and 10-year renewal costs. Road tax with the surcharge at 10, 11 and 14+ years. Inspection due for a 2-year-old, 5-year-old and 11-year-old car. Insurance ending before the road tax period shows the warning. A category A car on a 5-year COE that has already been renewed shows the "must deregister" note.
 - The yearly totals match the sum of the records. A year with no data shows an empty state.
 - Data survives a reload. A backup can be exported, imported and undone. Changes show up in a second tab.
+- Sync (with a test Dropbox app, or the in-page fake used during the v4.0 build): a change uploads by itself; another device's add, edit and delete arrive; an upload racing another device's retries and keeps both; offline shows "Offline, will sync" and catches up; a rejected connection shows "Sync problem" with Connect again; disconnect deletes nothing; reconnecting merges both sides and "Undo merge" restores this device; an import while connected replaces the logbook everywhere.
+- Install and offline: needs a real browser over https (or localhost). The Claude desktop app's built-in browser pane refuses service workers, so check it in Chrome: install, go offline, reload.
 - **Model tests:** serve the folder (`python -m http.server 8770`) and open `http://localhost:8770/tests.html`. It reads the Model from `index.html` (so it can't run from `file://`; it says so) and must show 0 failed (page title `PASS`). Add a test there for every Model change.
 - Both themes look right, and so does a narrow window.
 
-## Version 4 plan (agreed Dec 2026, not built yet)
+## Version 4 plan (agreed Dec 2026; v4.0 built, v4.1 and v4.2 not built yet)
 
 v4 makes the logbook safe and available on every device you use, then quicker to fill in, then fills the gaps. It ships in three stages, each usable on its own and tagged (`v4.0`, `v4.1`, `v4.2`).
 
@@ -325,6 +334,15 @@ v4 makes the logbook safe and available on every device you use, then quicker to
 - **Backups:** export and import stay. Importing while connected replaces the logbook on every connected device, and the confirmation says so; Undo stays available straight after.
 - **Sharing a car** (for example a couple driving the same car): both connect the same Dropbox account. True sharing between separate accounts is out of scope.
 - **Data compatibility:** `Model.normalize` gains the sync fields (last-changed time, deletion markers) and fills them for older data and backups, with `normalize` tests for the old shape. The merge is a pure Model function with its own tests.
+
+**v4.0 as built:**
+- **Model:** `stamp(before, after, now, {all})`, `merge(local, remote)`, `sameSyncData(a, b)` and `syncPayload(data)` (see the API comment). A stamp is always later than the record's previous stamp and any tombstone, so an undo of a delete wins even with a slow clock. Ties (same stamp) pick the same record on every device. Tombstones older than 400 days are dropped, so a device left offline longer than that could bring a long-deleted record back.
+- **Store:** every `update` is stamped; Undo is stamped as a new change; `replace` (backup import) stamps every record, so the import wins everywhere.
+- **Sync:** one file, `/logbook.json` in the app folder (Dropbox shows it as `Apps/The Logbook/logbook.json`), holding `syncPayload` (the data without `activeVehicleId`). A sync first asks for the file's revision and stops there when it's unchanged and nothing changed here; otherwise it downloads, merges, puts the result in here, and uploads with "replace revision X" so a racing upload fails and the sync starts over (up to 5 tries). It runs on opening the app, 1.5 s after each change, on coming back online, on returning to the app after 30 s, every 5 minutes while visible, and from "Sync now". A damaged Dropbox file is never overwritten; the Garage says how to restore an earlier version.
+- **Connecting:** "Connect Dropbox" goes to Dropbox and back (redirect). "Connect with a code" opens Dropbox in a new page and takes the code it shows; an iPhone home-screen app uses this route automatically, because a redirect would land in Safari instead. The first sync after connecting saves `vlog-presync`, merges, and (when both sides had data) offers "Undo merge", which restores this device and disconnects; the Dropbox copy keeps the merge.
+- **Status:** the masthead indicator is hidden until connected, shows only its dot on narrow screens while all is well, and opens `#garage/sync`. The Garage's "Sync with Dropbox" card has Connect / Connect with a code, or Sync now (Connect again after a rejected connection) and Disconnect, plus "Install as an app" when the browser offers it.
+- **Offline and updates:** `sw.js` serves the page network-first (the saved copy after 4 s or when offline) and the icons and manifest from its cache; it touches nothing else. The page compares the server's copy of itself with the one it started from (on returning to the app and every 30 minutes) and shows "A new version of The Logbook is ready" with Reload / Later.
+- **Setting up Dropbox (once, by you):** in the Dropbox App Console create an app with **Scoped access** and **App folder** access named "The Logbook"; under Permissions tick `files.content.read` and `files.content.write` (`files.metadata.read` and `account_info.read` are on by default); under OAuth 2 add the redirect URI `https://hwvehapp.vercel.app/` (and `http://localhost:8770/` for testing); leave it in development status. Put its App key in `DROPBOX_APP_KEY` in `index.html`. Until then the Garage says sync isn't switched on and nothing else changes.
 
 ### v4.1: quick logging on the phone
 

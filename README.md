@@ -1,6 +1,6 @@
 # The Logbook
 
-A personal web app for tracking what a car costs to run in Singapore: fuel fill-ups, servicing, COE, road tax, insurance, inspections, season parking and other costs. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It is laid out like a motoring magazine, with numbered index tabs down the right-hand side and pages that turn like a book's when you change tabs, and runs entirely in your browser: one HTML file, no server, no account, no dependencies.
+A personal web app for tracking what a car costs to run in Singapore: fuel fill-ups, servicing, COE, road tax, insurance, inspections, season parking and other costs. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It is laid out like a motoring magazine, with numbered index tabs down the right-hand side and pages that turn like a book's when you change tabs, and runs entirely in your browser: one HTML file, no server, no account, no dependencies. It can be installed on a phone or computer, works offline, and can keep your logbook in sync across devices through your own Dropbox.
 
 ## Features by tab
 
@@ -23,7 +23,7 @@ A personal web app for tracking what a car costs to run in Singapore: fuel fill-
 
 **06 Year in Review.** Pick a year to see a stacked bar chart of spending per month by category (fuel, servicing, insurance, road tax, COE renewal, inspection, season parking, other), category totals and shares, km driven, litres, average efficiency and running cost per km (with and without COE renewals), and the change against the previous year. COE depreciation is shown as a separate non-cash line. Payments count in the year they were paid.
 
-**07 Garage.** Add, edit and remove vehicles (removal can be undone), set the currency symbol, efficiency unit (L/100 km or km/L) and the "due soon" thresholds (default 30 days / 1,000 km), export and import backups, and export the fuel log as CSV.
+**07 Garage.** Add, edit and remove vehicles (removal can be undone), connect Dropbox to sync, set the currency symbol, efficiency unit (L/100 km or km/L) and the "due soon" thresholds (default 30 days / 1,000 km), export and import backups, and export the fuel log as CSV.
 
 Also: multiple vehicles (picker in the masthead), light / dark / automatic theme, page-turn transitions between tabs (off with reduced motion), a narrow-screen layout, keyboard-navigable tabs, and two open tabs stay in sync.
 
@@ -57,7 +57,11 @@ and visit http://localhost:8770/.
 - `vlog-theme`: the theme choice (`light` or `dark`; absent means follow the system).
 - `vlog-data-unreadable`: only created if saved data ever fails to parse; the unreadable copy is kept there instead of being overwritten.
 
+With Dropbox connected, the sync keys `vlog-dropbox`, `vlog-sync` and `vlog-presync` are kept too (see `PLAN.md`), and a copy of the logbook lives in your Dropbox at `Apps/The Logbook/logbook.json`.
+
 Note that `file://` and `http://localhost` are different origins, so data saved while opening the file directly is not visible when serving it, and vice versa. Clearing site data in the browser deletes your logbook.
+
+**Install and sync.** The hosted copy is at https://hwvehapp.vercel.app/ (deployed from `main`). Install it from the browser (on iPhone: Share, then Add to Home Screen), and it keeps working offline. In 07 Garage, "Connect Dropbox" keeps the logbook in your own Dropbox and syncs it between your devices: each record merges on its own and the newest change wins. Only the app's own Dropbox folder is used, and nobody else (including whoever hosts the app) can see it. Sync needs the Dropbox app key set in `DROPBOX_APP_KEY`; see "Setting up Dropbox" in `PLAN.md`.
 
 **Backups.** In 07 Garage, "Export backup" downloads `vehicle-logbook-YYYY-MM-DD.json`. "Import backup" checks the file, asks before replacing your data, and can be undone straight after. Use this to keep a copy or move to another browser or machine. Backups from older versions keep loading.
 
@@ -86,15 +90,16 @@ The overall average is total litres over total km across all complete stretches;
 
 ## Project structure
 
-The app is deliberately **one self-contained `index.html`** with inline CSS and JavaScript: no frameworks, no build step, no libraries (charts are drawn as inline SVG by the app's own code), no web fonts. It works offline.
+The app is deliberately **one self-contained `index.html`** with inline CSS and JavaScript: no frameworks, no build step, no libraries (charts are drawn as inline SVG by the app's own code), no web fonts. It works offline (`sw.js`).
 
 Inside `index.html`:
 - `<style>`: tokens (colours as CSS variables, with the dark "night edition" swapped in), base, layout, components, utilities, responsive and motion, and view styles.
 - `<script id="model">`: the `Model`, pure calculations with no DOM and no storage, plus the constants `DEFAULT_SCHEDULE` (maintenance intervals) and `SG_RULES` (Singapore rule figures). An API reference sits in the comment at the top.
-- `<script id="app">`: the shell: DOM helper, formatters, tab router (URL hash), theme toggle, masthead, toasts with undo, dialogs and forms, and the SVG charts.
-- `<script id="views">`: the `Store` (load, save, the single update path, two-tab sync) and one view per tab.
+- `<script id="app">`: the shell: DOM helper, formatters, tab router (URL hash), theme toggle, masthead, toasts with undo, dialogs and forms, the SVG charts, the Dropbox client and the install/offline/update code.
+- `<script id="views">`: the `Store` (load, save, the single update path, two-tab sync), `Sync` (Dropbox merge) and one view per tab.
 
 Other files:
+- `manifest.webmanifest`, `sw.js` and `icons/`: what makes it installable and work offline.
 - `tests.html`: the model test page described above.
 - `PLAN.md`: the specification: data model, calculations, rules, default schedule with the reasoning and spread behind each interval, and sources.
 

@@ -130,7 +130,7 @@
           'serviceStatus', 'applyServiceLog', 'groupVisits', 'carAge', 'coeStatus', 'coeRenewalCost', 'coeRenewalNotes',
           'coeRebate', 'parfRebate', 'paperValue', 'paperValueSeries', 'coeDepreciationPerYear', 'roadTaxSurchargePct',
           'roadTaxEstimate', 'roadTaxLateFee', 'coeLateFee', 'inspectionDue', 'insuranceGaps', 'renewals', 'yearSummary',
-          'yearsWithData'].forEach(k => assertTrue(k in M, 'missing ' + k));
+          'yearsWithData', 'stamp', 'merge', 'sameSyncData', 'syncPayload'].forEach(k => assertTrue(k in M, 'missing ' + k));
       });
       it('DEFAULT_SETTINGS', () => {
         assertEqual([M.DEFAULT_SETTINGS.currency, M.DEFAULT_SETTINGS.efficiencyUnit, M.DEFAULT_SETTINGS.warnDays, M.DEFAULT_SETTINGS.warnKm], ['S$', 'l100', 30, 1000]);
@@ -823,6 +823,128 @@
       it('a year with no data is empty', () => {
         const e = M.yearSummary(d, 'v1', 2023);
         assertEqual([e.hasData, e.total, e.km, e.costPerKm, e.avgEfficiency], [false, 0, 0, null, null]);
+      });
+    });
+
+    describe('sync: normalize', () => {
+      it('old data without sync fields gets empty tombstones and no stamps', () => {
+        const d = M.normalize({ vehicles: [{ id: 'v1', name: 'A' }], fuel: [{ id: 'f1', vehicleId: 'v1', date: '2026-01-01', odometer: 100, litres: 10, cost: 20 }] }).data;
+        assertEqual(d.tombstones, {});
+        assertEqual(['updatedAt' in d.vehicles[0], 'updatedAt' in d.fuel[0], 'updatedAt' in d.settings], [false, false, false]);
+      });
+      it('keeps valid stamps and tombstones, drops bad ones', () => {
+        const d = M.normalize({ settings: { updatedAt: '5' }, vehicles: [{ id: 'v1', updatedAt: 7 }, { id: 'v2', updatedAt: 'x' }],
+          tombstones: { a: 3, b: -1, c: 'zz', '': 4 } }).data;
+        assertEqual([d.settings.updatedAt, d.vehicles[0].updatedAt, 'updatedAt' in d.vehicles[1]], [5, 7, false]);
+        assertEqual(d.tombstones, { a: 3 });
+      });
+      it('stamped data is idempotent through normalize', () => {
+        const d = M.normalize({ vehicles: [{ id: 'v1', updatedAt: 9 }], tombstones: { x: 2 } }).data;
+        assertEqual(M.normalize(JSON.parse(JSON.stringify(d))).changed, false);
+      });
+    });
+
+    describe('sync: stamp', () => {
+      const base = () => M.normalize({ vehicles: [{ id: 'v1', name: 'A', updatedAt: 100 }],
+        fuel: [{ id: 'f1', vehicleId: 'v1', date: '2026-01-01', odometer: 100, litres: 10, cost: 20, updatedAt: 100 },
+               { id: 'f2', vehicleId: 'v1', date: '2026-01-05', odometer: 400, litres: 20, cost: 40, updatedAt: 100 }] }).data;
+      it('stamps new and changed records, keeps unchanged ones', () => {
+        const before = base(), after = structuredClone(before);
+        after.fuel[0].cost = 25;
+        after.fuel.push({ id: 'f3', vehicleId: 'v1', date: '2026-02-01', odometer: 900, litres: 30, cost: 60 });
+        const out = M.stamp(before, M.normalize(after).data, 500);
+        assertEqual(out.fuel.map(f => f.updatedAt), [500, 100, 500]);
+        assertEqual(out.vehicles[0].updatedAt, 100);
+      });
+      it('a removed record gets a tombstone', () => {
+        const before = base(), after = structuredClone(before);
+        after.fuel.splice(1, 1);
+        assertEqual(M.stamp(before, M.normalize(after).data, 500).tombstones, { f2: 500 });
+      });
+      it('a stamp is always later than the old one, even with a slow clock', () => {
+        const before = base(), after = structuredClone(before);
+        after.vehicles[0].name = 'B';
+        assertEqual(M.stamp(before, after, 50).vehicles[0].updatedAt, 101);
+      });
+      it('undoing a delete brings the record back with a later stamp and clears the tombstone', () => {
+        const b0 = base(), b1 = structuredClone(b0);
+        b1.fuel.splice(1, 1);
+        const deleted = M.stamp(b0, M.normalize(b1).data, 500);
+        const undone = M.stamp(deleted, Object.assign(structuredClone(b0), { tombstones: deleted.tombstones }), 400);
+        assertEqual([undone.fuel.length, undone.fuel[1].updatedAt, undone.tombstones], [2, 501, {}]);
+      });
+      it('synced settings are stamped; the selected car is not', () => {
+        const before = base();
+        const a = structuredClone(before); a.settings.currency = 'RM';
+        assertEqual(M.stamp(before, a, 700).settings.updatedAt, 700);
+        const b = structuredClone(before); b.settings.activeVehicleId = 'zzz';
+        assertTrue(!('updatedAt' in M.stamp(before, b, 700).settings));
+      });
+      it('{all:true} stamps every record, changed or not', () => {
+        const before = base();
+        assertEqual(M.stamp(before, structuredClone(before), 900, { all: true }).fuel.map(f => f.updatedAt), [900, 900]);
+      });
+      it('drops tombstones older than 400 days', () => {
+        const before = Object.assign(base(), { tombstones: { old: 1, recent: 1000 * 86400000 } });
+        assertEqual(Object.keys(M.stamp(before, structuredClone(before), 1300 * 86400000).tombstones), ['recent']);
+      });
+    });
+
+    describe('sync: merge', () => {
+      const fuel = (id, cost, updatedAt) => ({ id, vehicleId: 'v1', date: '2026-01-01', odometer: 100, litres: 10, cost, updatedAt });
+      const doc = (fuels, extra) => Object.assign({ vehicles: [{ id: 'v1', name: 'A', updatedAt: 1 }], fuel: fuels }, extra);
+      it('keeps records from both sides', () => {
+        const m = M.merge(doc([fuel('a', 1, 5)]), doc([fuel('b', 2, 6)]));
+        assertEqual(m.fuel.map(f => f.id), ['a', 'b']);
+      });
+      it('the newer edit of the same record wins, from either side', () => {
+        assertEqual(M.merge(doc([fuel('a', 1, 5)]), doc([fuel('a', 2, 9)])).fuel[0].cost, 2);
+        assertEqual(M.merge(doc([fuel('a', 1, 9)]), doc([fuel('a', 2, 5)])).fuel[0].cost, 1);
+      });
+      it('a delete beats an older edit; a later edit beats the delete', () => {
+        assertEqual(M.merge(doc([fuel('a', 1, 5)]), doc([], { tombstones: { a: 8 } })).fuel.length, 0);
+        const m = M.merge(doc([fuel('a', 1, 9)]), doc([], { tombstones: { a: 8 } }));
+        assertEqual([m.fuel.length, m.tombstones], [1, {}]);
+      });
+      it('ties resolve the same way on both devices', () => {
+        const a = doc([fuel('a', 1, 5)]), b = doc([fuel('a', 2, 5)]);
+        assertEqual(M.merge(a, b).fuel[0].cost, M.merge(b, a).fuel[0].cost);
+      });
+      it('merging is order-independent and idempotent', () => {
+        const a = doc([fuel('a', 1, 5), fuel('c', 3, 4)], { tombstones: { x: 3 } });
+        const b = doc([fuel('b', 2, 6), fuel('c', 4, 7)], { tombstones: { y: 2 } });
+        const ab = M.merge(a, b);
+        assertTrue(M.sameSyncData(ab, M.merge(b, a)));
+        assertTrue(M.sameSyncData(M.merge(ab, ab), ab));
+        assertEqual(ab.tombstones, { x: 3, y: 2 });
+      });
+      it('synced settings come from the newer side; the selected car stays local', () => {
+        const l = doc([], { vehicles: [{ id: 'v1', updatedAt: 1 }, { id: 'v2', updatedAt: 1 }], settings: { currency: 'S$', activeVehicleId: 'v2', updatedAt: 3 } });
+        const r = doc([], { vehicles: [{ id: 'v1', updatedAt: 1 }, { id: 'v2', updatedAt: 1 }], settings: { currency: 'RM', activeVehicleId: 'v1', updatedAt: 8 } });
+        const m = M.merge(l, r);
+        assertEqual([m.settings.currency, m.settings.activeVehicleId, m.settings.updatedAt], ['RM', 'v2', 8]);
+      });
+      it('an old unstamped backup merges with stamped data without losing either', () => {
+        const old = { vehicles: [{ id: 'v1', name: 'Old' }], fuel: [fuel('a', 1)] };
+        const m = M.merge(old, doc([fuel('b', 2, 6)]));
+        assertEqual([m.vehicles[0].name, m.fuel.map(f => f.id)], ['A', ['a', 'b']]);
+      });
+      it('records of a deleted vehicle go with it', () => {
+        const m = M.merge(doc([fuel('a', 1, 5)]), { vehicles: [], fuel: [], tombstones: { v1: 9, a: 9 } });
+        assertEqual([m.vehicles.length, m.fuel.length], [0, 0]);
+      });
+    });
+
+    describe('sync: sameSyncData and syncPayload', () => {
+      it('ignores record order and the selected car', () => {
+        const a = { vehicles: [{ id: 'v1' }, { id: 'v2' }], settings: { activeVehicleId: 'v1' } };
+        const b = { vehicles: [{ id: 'v2' }, { id: 'v1' }], settings: { activeVehicleId: 'v2' } };
+        assertTrue(M.sameSyncData(a, b));
+        assertTrue(!M.sameSyncData(a, { vehicles: [{ id: 'v1', name: 'X' }, { id: 'v2' }] }));
+      });
+      it('the payload has no selected car and is marked as a sync copy', () => {
+        const p = M.syncPayload({ vehicles: [{ id: 'v1' }], settings: { activeVehicleId: 'v1' } });
+        assertEqual([p.kind, 'activeVehicleId' in p.settings, p.vehicles.length], ['sync', false, 1]);
       });
     });
 
