@@ -87,7 +87,7 @@ Everything is stored as one JSON object under the localStorage key `vlog-data`. 
 
 ## Features
 
-1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance, inspection and season parking dates that are due soon or overdue (amber / red), each linking to its entry. Below that, a small efficiency trend chart and the last 3 fill-ups. The efficiency delta ("4% better than usual") is worked out in the unit on show.
+1. **Overview (the "cover").** A large headline figure for the latest efficiency, cost per km this year and spend this year, with a COE countdown strip ("COE: 4 yrs 2 mths left"). A **"Coming up" panel** lists services, COE, road tax, insurance, inspection and season parking dates that are due soon or overdue (amber / red), each linking to its entry. It shows the six most urgent and a "Show all N" link for the rest (it stays open across redraws). Below that, a small efficiency trend chart and the last 3 fill-ups. The efficiency delta ("4% better than usual") is worked out in the unit on show.
 2. **Fuel log.** A form with date (defaults to today), odometer, litres, total cost, full tank (on by default), missed previous, and optional station and note. The price per litre is worked out and shown as you type. The table lists entries newest first, showing efficiency and cost per km for each full-to-full stretch. You can edit and delete entries, and deleting can be undone.
 3. **Fuel trends.** An SVG line chart of efficiency over time with the rolling average, plus a second chart of price per litre. Range buttons: 6 months, 1 year (default), all. The rolling average is worked out over the whole history and then cut to the range. Needs at least two full fills; until then it shows an empty state. Hovering or focusing a point shows its date and value.
 4. **Service schedule and log.**
@@ -221,7 +221,7 @@ Shown like a magazine "spec sheet" box:
 - **Each pass shows** the car park, operator, how often it's paid, the cost per month, and "Paid until <date>" with a status chip. The panel heads with the total per month across all live passes.
 - **Reminder:** "Due soon" 14 days before the period ends (`SG_RULES.reminders.parkingDays`), shown in the Overview "Coming up" panel and the Ownership status row. A pass **paid by GIRO** renews by itself, so it only shows up once it has lapsed (the reader logs each deduction).
 - **Renew** opens the form pre-filled with the same car park, operator, period, amount and GIRO setting, starting the day after the last period ended. **Stop tracking** marks the latest period `ended` (undoable), which switches the pass "off" so it stops reminding; **Resume** undoes that.
-- Payments table, newest first, with edit and delete (undoable). Season parking is its own **Season parking** category in Year in Review.
+- Payments table, newest first, with edit and delete (undoable). It shows the latest 12 payments and a "Show all N payments" link (a deep link to an older payment shows them all). Season parking is its own **Season parking** category in Year in Review.
 - Costs saved before this panel existed under Other costs → "Parking season" keep that label and stay in Other.
 
 ### Other costs
@@ -241,6 +241,7 @@ Shown like a magazine "spec sheet" box:
 - **Grid:** content in 2 or 3 columns on wide screens, so cards and tables read like magazine columns. Tables are set in tabular figures.
 - **Palette:** an off-white paper background (`#F6F2EA`), near-black ink (`#1C1A17`), one strong accent (deep red `#B3261E`) for headlines and overdue items, amber for "due soon", and muted grey for secondary text. Chart categories use 5 distinct, colour-blind-safe colours. There is a dark theme ("night edition") with the same structure. All colours are CSS variables on `:root`, swapped under `[data-theme="dark"]`.
 - **Narrow screens (≤ 720px):** the side rail becomes a horizontal, scrollable tab strip under the masthead, and columns stack.
+- **Columns follow the page column's own width** (a CSS container query on `.main`), not the window's, because the tab rail takes its share: below about 60rem of page width, side-by-side cards stack and 3- and 4-up grids go to 2-up. Tables also respond to their own width: below 32rem cells tighten and Edit / Delete stack. Date ranges break only after the dash. Wide logs (the fuel log, service visits) scroll sideways inside their own box on narrow screens; the page itself never does.
 - **Accessibility:** the tabs are an ARIA `tablist` set vertically (`aria-orientation="vertical"`), with arrow-key navigation. Charts have a text summary and a "show as table" toggle. Animations respect `prefers-reduced-motion`.
 
 ## Architecture (inside `index.html`)

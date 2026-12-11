@@ -325,6 +325,7 @@ img, svg { max-width: 100%; }
   justify-self: center;
   position: relative;                   /* anchors the page-flip overlay */
   padding: var(--space-6) var(--gutter) var(--space-7);
+  container: page / inline-size;        /* column layouts below follow the page's width, not the window's */
 }
 .panel { scroll-margin-top: 4.5rem; animation: panel-in .35s var(--ease); }
 /* --- Page flip between tabs ---
@@ -688,6 +689,15 @@ img, svg { max-width: 100%; }
 .table-compact td { padding: .35rem .5rem; }
 .table-compact th { padding: .35rem .5rem; }
 .row-actions { display: flex; justify-content: flex-end; gap: var(--space-1); white-space: nowrap; }
+.table-wrap { container-type: inline-size; }
+@container (max-width: 32rem) {
+  .table td, .table th { padding-inline: .3rem; }
+  .table td:first-child, .table th:first-child { padding-left: 0; }
+  .table td:last-child, .table th:last-child { padding-right: 0; }
+  .table .row-actions { flex-direction: column; align-items: flex-end; gap: 0; }
+  .table .row-actions .btn { padding-inline: .3rem; }
+  .table .share-cell { min-width: 4rem; }
+}
 
 /* --- Strip (e.g. COE countdown) --- */
 .strip {
@@ -876,7 +886,7 @@ img, svg { max-width: 100%; }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-auto { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
-.grid-wide-narrow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.grid-wide-narrow { grid-template-columns: minmax(0, 3fr) minmax(min(100%, 25rem), 2fr); }
 .span-2 { grid-column: span 2; }
 .span-all { grid-column: 1 / -1; }
 /* Hairline rules between columns, clipped at each row's start */
@@ -932,9 +942,14 @@ img, svg { max-width: 100%; }
 /* ==========================================================================
    6. RESPONSIVE + MOTION
    ========================================================================== */
-@media (max-width: 1100px) {
+/* Below ~60rem of page width two side-by-side cards no longer have room for their tables. */
+@container page (max-width: 60rem) {
+  .grid-2, .grid-wide-narrow { grid-template-columns: minmax(0, 1fr); }
   .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid-wide-narrow { grid-template-columns: minmax(0, 1fr); }
+  .grid-2 > .span-2 { grid-column: auto; }
+  .grid-2.grid-ruled { row-gap: var(--space-4); }
+  .grid-2.grid-ruled > * { border-left: 0; margin-left: 0; padding-inline: 0; padding-top: var(--space-4); border-top: 1px solid var(--rule); }
+  .grid-2.grid-ruled > :first-child { border-top: 0; padding-top: 0; }
 }
 
 @media (max-width: 720px) {
@@ -1014,6 +1029,8 @@ img, svg { max-width: 100%; }
 .row-tags { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); margin-left: var(--space-2); vertical-align: middle; }
 .row-sub { display: block; max-width: 22rem; }
 .coming-link { text-align: left; }
+.coming-link, .coming-more, .table .btn-link { padding-block: .3rem; margin-block: -.3rem; }
+.btn-link.coming-more { margin-top: var(--space-2); }
 .spark-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
 .spark-wrap .sparkline { max-width: 100%; height: auto; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: .3rem var(--space-4); margin: 0 0 var(--space-4); font-size: var(--fs-sm); }
@@ -1097,9 +1114,8 @@ img, svg { max-width: 100%; }
 .share-cell { position: relative; min-width: 5.5rem; }
 .share-bar { position: absolute; left: 0; bottom: 0; height: 3px; opacity: .8; }
 
-@media (max-width: 1100px) {
+@container page (max-width: 60rem) {
   .own-top { grid-template-columns: minmax(0, 1fr); }
-  .status-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .sched-item { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
@@ -4166,6 +4182,10 @@ App.registerView('fuel', function renderFuel(body, { sub }) {
    ===================================================================== */
 const TREND_RANGES = [{ id: '6m', label: '6 months', months: 6 }, { id: '1y', label: '1 year', months: 12 }, { id: 'all', label: 'All', months: null }];
 let trendRange = '1y';
+const COMING_LIMIT = 6;
+let comingAll = false;   // Overview "Coming up" expanded; stays open across redraws
+const PARKING_LIMIT = 12;
+let parkingAll = false;  // Ownership season parking payments expanded
 
 App.registerView('trends', function renderTrends(body) {
   const v = Store.vehicle();
@@ -4304,19 +4324,25 @@ App.registerView('overview', function renderOverview(body) {
   // Coming up
   const worst = due.some(d => d.status === 'overdue') ? 'overdue' : 'soon';
   const visit = visits.find(g => g.items.length > 1 && g.date);
+  // The most urgent few, so the card stays about as long as its neighbours; the rest are one click away.
+  const shown = comingAll || due.length <= COMING_LIMIT + 1 ? due : due.slice(0, COMING_LIMIT);
   const comingUp = h('div', { class: 'card card-accent' },
     h('div', { class: 'card-head' },
       h('h3', { class: 'card-title' }, 'Coming up'),
       due.length ? App.chip(worst, plural(due.length, 'item')) : App.chip('ok', 'All clear')),
     due.length
-      ? h('ul', { class: 'list-ruled' }, due.map(item => h('li', { class: 'split' },
+      ? h('ul', { class: 'list-ruled' }, shown.map((item, i) => h('li', { class: 'split' },
         h('span', null,
           // Ownership items go to "#ownership/<kind>/<id>": COE and inspection both carry the vehicle id.
-          h('button', { type: 'button', class: 'btn btn-link coming-link',
+          h('button', { type: 'button', class: 'btn btn-link coming-link', dataset: { focusKey: 'coming-' + i },
             onClick: () => App.go(item.tab, item.tab === 'ownership' ? `${item.kind}/${item.id}` : item.id) }, item.label),
           h('br'), h('span', { class: 'muted small' }, dueText(item))),
         App.chip(item.status))))
       : h('p', { class: 'muted m-0' }, `Nothing due in the next ${plural(settings.warnDays, 'day')} or ${fmtNum(settings.warnKm)} km.`),
+    shown.length < due.length
+      ? h('button', { type: 'button', class: 'btn btn-link coming-more',
+        onClick: () => { comingAll = true; Store.refresh('coming-' + COMING_LIMIT); } }, `Show all ${due.length}`)
+      : null,
     visit ? h('p', { class: 'notice small' },
       h('strong', null, visit.date < today ? 'Next garage visit, as soon as you can: ' : `Next garage visit around ${fmtDate(visit.date)}: `),
       visit.items.map(i => i.name).join(', '), '. Doing them together saves a trip.') : null,
@@ -4630,7 +4656,9 @@ function deleteExpense(rec, what, focus) {
 }
 
 const notFuture = d => (d && d > App.today() ? 'The date can\'t be in the future.' : '');
-const periodText = (from, to) => (from && to ? `${fmtDate(from)} – ${fmtDate(to)}` : '—');
+// Non-breaking spaces inside each date and before the dash, so a narrow cell breaks only after "–".
+const periodText = (from, to) => (from && to
+  ? `${fmtDate(from).replace(/ /g, '\u00a0')}\u00a0– ${fmtDate(to).replace(/ /g, '\u00a0')}` : '—');
 
 /* =====================================================================
    VIEWS 9 · 04 SERVICE  schedule, log a visit, history, next visit
@@ -5686,6 +5714,11 @@ function setParkingEnded(pass, ended) {
 }
 
 function parkingPanel(v, data, today, hl) {
+  // Monthly passes pile up (72 rows in six years), so show the latest year's worth unless asked,
+  // or unless a deep link points at an older payment.
+  const payments = Model.expensesFor(data, v.id, 'parking').slice().reverse();
+  const linkedOld = hl.row && payments.findIndex(r => r.id === hl.row) >= PARKING_LIMIT;
+  const payShown = parkingAll || linkedOld || payments.length <= PARKING_LIMIT + 2 ? payments : payments.slice(0, PARKING_LIMIT);
   const passes = Model.parkingPasses(data, v.id, today);
   const live = passes.filter(p => p.status !== 'off');
   const addBtn = h('button', { type: 'button', class: 'btn btn-sm btn-primary', dataset: { focusKey: 'own-park-add' }, onClick: () => openParkingForm() }, '+ Add pass');
@@ -5723,14 +5756,19 @@ function parkingPanel(v, data, today, hl) {
       h('caption', { class: 'visually-hidden' }, 'Season parking payments, newest first'),
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Period'), h('th', { scope: 'col' }, 'Car park'), h('th', { scope: 'col', class: 'num' }, 'Amount'),
         h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Actions')))),
-      h('tbody', null, Model.expensesFor(data, v.id, 'parking').slice().reverse().map(r => {
+      h('tbody', null, payShown.map(r => {
         const d = r.details || {};
         return h('tr', { id: 'exp-' + r.id, class: hl.row === r.id ? 'is-highlight' : null },
           h('td', null, periodText(r.coversFrom, r.coversTo), h('span', { class: 'row-sub muted xs' }, `Paid ${fmtDate(r.date, 'short')}`)),
           h('td', null, d.carpark || '—', r.note ? h('span', { class: 'row-sub muted xs' }, r.note) : null),
           h('td', { class: 'num' }, fmtMoney(r.amount)),
           h('td', null, rowActions('exp-' + r.id, `season parking from ${fmtDate(r.coversFrom)}`, () => openParkingForm(r), () => deleteExpense(r, 'Season parking payment', 'own-park-add'))));
-      })))));
+      })))),
+    payShown.length < payments.length
+      ? h('button', { type: 'button', class: 'btn btn-link coming-more',
+        onClick: () => { parkingAll = true; Store.refresh(`exp-${payments[PARKING_LIMIT].id}-edit`); } },
+        `Show all ${payments.length} payments`)
+      : null);
 }
 
 /* ---------- Other costs ---------- */
