@@ -2,7 +2,7 @@
 
 A personal web app for tracking what a car costs to run in **Singapore**: fuel fill-ups, servicing, COE, road tax and insurance. It works out fuel efficiency and cost per kilometre, warns when a service, renewal or inspection is coming due, and gives a yearly cost summary. It looks like a motoring magazine, with section tabs down the side.
 
-**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage.
+**Status:** all seven tabs built: shell, Model, Store, Overview, Fuel, Trends, Service, Ownership, Year in Review and Garage. Version 4 (sync, quick logging, photos and claims) is planned; see "Version 4 plan".
 
 ## Technology
 
@@ -288,6 +288,71 @@ Shown like a magazine "spec sheet" box:
 - Data survives a reload. A backup can be exported, imported and undone. Changes show up in a second tab.
 - **Model tests:** serve the folder (`python -m http.server 8770`) and open `http://localhost:8770/tests.html`. It reads the Model from `index.html` (so it can't run from `file://`; it says so) and must show 0 failed (page title `PASS`). Add a test there for every Model change.
 - Both themes look right, and so does a narrow window.
+
+## Version 4 plan (agreed Dec 2026, not built yet)
+
+v4 makes the logbook safe and available on every device you use, then quicker to fill in, then fills the gaps. It ships in three stages, each usable on its own and tagged (`v4.0`, `v4.1`, `v4.2`).
+
+### Who it's for and where it runs
+
+- **You, plus a few people you hand it to**, each keeping their own data. Nobody, including you, can see anyone else's logbook.
+- **Phone for capture, desktop for reading.** Your phone is Android; friends may use iPhones, so iPhone is supported too (the stricter case).
+- **Hosting:** Vercel at `https://hwvehapp.vercel.app/`, deployed automatically from `main` on GitHub. The site holds only code, never data. Only this production address can connect to Dropbox (Vercel preview addresses can't).
+- **The "one file" rule bends a little:** still one `index.html`, plus a web app manifest and a service worker (the two small files that make it installable and offline). No server of our own, no account with the app.
+- **Offline-first, sign-in optional.** The copy on each device is the main copy and the app works fully with no signal. Someone who never connects Dropbox keeps today's on-device app with manual backups.
+
+### Problems v4 solves, in order
+
+1. **(b) Losing the data, or not having it on the other device.** Today the app lives in one browser's storage, isn't hosted for the phone, can't be installed, and the only safety net is a manual backup. → v4.0
+2. **(a) Logging is too slow, or gets forgotten.** → v4.1
+3. **(d) Missing features:** photos of receipts and documents, accidents and claims, closing a car's books. → v4.2
+
+### v4.0: data safe and on every device
+
+- **Installable and offline:** a web app manifest and a service worker. iPhone users get an "Add to Home Screen" prompt (Safari can clear a website's data after about 7 days unused unless it's on the home screen).
+- **Updates:** a newly pushed version downloads in the background; a note says "A new version is ready" with a Reload button. It never reloads by itself, so it can't interrupt a form.
+- **Sync through each person's own Dropbox:**
+  - "Connect Dropbox" once per device (OAuth with PKCE, no secret; the app key in the page is public by design). After that, sync runs by itself when the app opens and after each change.
+  - Access is limited to the app's own folder in that person's Dropbox. The Dropbox app is registered by you in the Dropbox developer console and stays in development status (up to 500 people; no review needed below 50).
+  - Why Dropbox: free, nothing to run, nothing that pauses, photos fit, and each person's data stays in their own account. Rejected: Supabase (free projects pause after 7 idle days, and you would hold everyone's data), Firebase (free plan no longer stores files), Google Drive app folder (re-consent every 7 days unless the app is published), and a synced-folder file with no API (manual on iPhone, awkward for photos).
+- **What syncs:** vehicles, all records and settings (currency, efficiency unit, warning thresholds). **Per device:** the theme and which car is selected.
+- **Merging:**
+  - Record by record, never the whole file over the other. Each record carries when it was last changed; the newer change wins.
+  - Deletions are remembered, so a deleted record doesn't come back. If one device edits a record another deleted, the later action wins.
+  - **First connect** merges what's on the device with what's in Dropbox (neither side is wiped). The app saves a local snapshot first and offers a one-tap undo. Dropbox's own version history is a further safety net.
+- **Status:** a quiet indicator in the masthead ("Synced 2 min ago", "Offline, will sync", "Sync problem" in red; tapping it opens the Garage). The Garage gets a Sync panel: Connect, Disconnect, Sync now, last sync time.
+- **Disconnect never deletes:** the data stays on the device and the file stays in Dropbox.
+- **Backups:** export and import stay. Importing while connected replaces the logbook on every connected device, and the confirmation says so; Undo stays available straight after.
+- **Sharing a car** (for example a couple driving the same car): both connect the same Dropbox account. True sharing between separate accounts is out of scope.
+- **Data compatibility:** `Model.normalize` gains the sync fields (last-changed time, deletion markers) and fills them for older data and backups, with `normalize` tests for the old shape. The merge is a pure Model function with its own tests.
+
+### v4.1: quick logging on the phone
+
+- **One tap to the form:** a "Log fill-up" app shortcut (long-press the icon; Android and desktop) opening `#fuel/log`, and a "Log a fill-up" button at the top of the Overview at phone widths (iPhone home-screen apps don't support shortcuts).
+- **Four fields on a phone:** date, odometer, litres, total cost. Station, note, full tank and "missed previous" sit under "More". The form opens full screen on a phone, with the number keypad for numbers.
+- **Pre-fills:** today's date, your usual station, the last price per litre (for the readout) and "full tank" ticked. **The odometer is never filled in:** it shows a hint ("about 93,250 km") from your usual driving, because a wrong saved reading spoils every efficiency figure after it.
+- **Nudge:** when it's been more than 1.5 times your usual gap since the last fill-up, the Overview shows a dismissible "No fill-up logged since 12 Nov. Forgot one?" until you log one.
+- Not included: receipt scanning (heavy, often a paid service) and push notifications (need a server; limited on iPhone).
+
+### v4.2: photos, claims and closing the books
+
+- **Photos** on any fill-up, service, cost or claim, and a **Documents** area per car (log card, insurance certificate and so on).
+  - Shrunk on the phone to about 1600 px on the longest side (JPEG, roughly 200–300 KB), stored on the device and in the app's Dropbox folder.
+  - Other devices get a small thumbnail at once and download the full photo only when it's opened (saves storage and data; unopened photos can't be shown offline).
+  - Exported backups leave photos out unless "Include photos" is ticked (with photos a backup can be hundreds of MB).
+- **Accidents and claims log:** date, what happened, who was at fault, claim amount, insurer payout, insurer, claim reference, status (open / settled), linked to the policy it was made under.
+  - The no-claim discount for the next renewal is entered by hand from the renewal notice; the app doesn't model how claims cut it (it varies by insurer and NCD protector).
+  - Only money out of your own pocket counts as a cost, under a new **Accidents** category in Year in Review, split into **Excess paid** and **Repairs paid yourself**.
+  - **Excess is always visible:** each claim shows "Excess paid: S$500 (policy excess S$500)" and flags a difference (for example a young or unnamed driver excess); the insurance panel shows "Excess paid this policy: S$500 across 1 claim" next to the premium.
+  - Open claims show in "Coming up" until settled.
+- **Closing a car's books** when it's sold, scrapped or exported: the date, how it ended, and the sale price or the PARF and COE rebate actually received.
+  - A final page shows the total cost of owning it (purchase price, minus the sale price or rebate, plus every running cost), cost per year and per km, and the rebate the app predicted against what you got.
+  - The car becomes read-only with no reminders, moves to a "Past cars" group in the vehicle picker, and stays in Year in Review. **Reopen** undoes it.
+- **Rule age warning:** if `SG_RULES.asOf` is more than 12 months old, the Ownership tab says "These rules are from <month year> and may be out of date — check OneMotoring". Rules are still updated by hand.
+
+### Out of scope for v4
+
+Sharing one logbook between separate accounts, receipt scanning (OCR), push notifications, automatic rule updates, a backend or accounts of our own.
 
 ## Open questions
 
